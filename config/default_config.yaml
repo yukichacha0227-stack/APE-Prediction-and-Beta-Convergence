@@ -1,0 +1,124 @@
+# APE + 地点別β + 残差MLP の既定設定
+#
+# 列名・タイムゾーン・地点IDは、研究データに合わせて明示してください。
+# 誤った時刻結合を避けるため、naive datetime のタイムゾーンは自動推定しません。
+
+seed: 42
+
+data:
+  ape:
+    datetime_column: null       # 例: Datetime
+    date_column: null           # 日付と時刻が別列なら両方を設定
+    time_column: null
+    value_column: null          # 例: APE
+    station_column: null        # 例: Station
+    constant_site_id: null      # 地点列がない単地点データのみ、例: Tsukuba
+    quality_column: null        # 例: Remark
+    allowed_quality_values: []  # 例: [1, 2]
+    timezone: null              # naive時刻なら必須、例: Asia/Tokyo
+    datetime_format: null       # null は ISO 8601 のみ
+    unit: eV
+    trusted_pickle: false       # 信頼できるローカルpickleだけtrueへ変更
+    pickle_loader: pandas       # joblib圧縮pklだけ joblib を明示
+    pickle_object_key: null     # mapping内DataFrameのキーを完全一致で指定
+    site_aliases: {}            # 例: {"つくば": "Tsukuba"}
+    encoding: utf-8-sig
+    delimiter: ","
+    missing_values: [-9999]
+
+  am:
+    datetime_column: null
+    date_column: null
+    time_column: null
+    value_column: null
+    station_column: null
+    constant_site_id: null
+    timezone: null
+    datetime_format: null
+    unit: dimensionless
+    encoding: utf-8-sig
+    delimiter: ","
+    file_glob: "**/*.csv"       # ディレクトリ入力時の相対glob
+    csv_skiprows: 0             # 各CSVで読み飛ばす先頭行数
+    allow_24_hour_time: false   # trueなら24:00を翌日00:00へ厳密に変換
+    missing_values: [-9999]
+    site_aliases: {}
+
+  aod:
+    datetime_column: null
+    value_column: null
+    station_column: null
+    constant_site_id: null
+    timezone: null              # MERRA-2生データなら通常はUTC（必ず元データを確認）
+    datetime_format: null
+    unit: dimensionless
+    encoding: utf-8-sig
+    delimiter: ","
+    missing_values: [-9999]
+    site_aliases: {}
+
+  omega:
+    datetime_column: null
+    value_column: null
+    station_column: null
+    constant_site_id: null
+    timezone: null              # MERRA-2生データなら通常はUTC（必ず元データを確認）
+    datetime_format: null
+    unit: kg/m2                 # mm と kg/m2 は水柱量として数値的に等価
+    encoding: utf-8-sig
+    delimiter: ","
+    missing_values: [-9999]
+    site_aliases: {}
+
+  target_timezone: UTC
+  local_feature_timezone: Asia/Tokyo
+  merge_direction: backward    # 全国予測を想定し未来側データを参照しない
+  allow_noncausal_alignment: false
+  am_merge_tolerance: 15min
+  aod_merge_tolerance: 70min
+  omega_merge_tolerance: 70min
+  max_unmatched_fraction: 0.20
+  max_total_incomplete_fraction: 0.20
+  max_outside_plausible_fraction: 0.01
+  max_atmosphere_time_difference: 5min
+  atmosphere_inconsistency_policy: error  # dropは不整合行を記録して除外
+  duplicate_policy: error
+  aod_wavelength_nm: null       # 例: 550。製品間でβ_AODを比較するなら必須
+
+split:
+  train_fraction: 0.70
+  validation_fraction: 0.15
+  min_rows_per_split: 30
+  purge_steps: 6
+
+beta:
+  enforce_physical_signs: true  # β_AM<=0, β_omega>=0, β_AOD<=0
+  global_l2: 0.0001
+  local_shrinkage: 20.0
+  intercept_shrinkage_ratio: 0.10
+  min_samples_per_site: 50
+  oof_splits: 5
+  solver_tolerance: 1.0e-10
+
+mlp:
+  hidden_dims: [64, 32]
+  dropout: 0.15
+  residual_lags: [1, 2, 3, 6]
+  residual_history_max_gap: 30min
+  lag_dropout: 0.15
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  batch_size: 256
+  max_epochs: 300
+  patience: 30
+  min_delta: 0.0000001
+  huber_delta: 1.0
+  gradient_clip_norm: 5.0
+  device: auto
+  num_workers: 0
+  correction_clip_sigma: 4.0
+
+output:
+  root_dir: outputs
+  save_plots: true
+  plot_dpi: 160

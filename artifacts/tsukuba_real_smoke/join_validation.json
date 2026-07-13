@@ -1,0 +1,589 @@
+{
+  "alignment": {
+    "am": {
+      "absolute_time_delta_seconds_max": 0.0,
+      "absolute_time_delta_seconds_median": 0.0,
+      "absolute_time_delta_seconds_p95": 0.0,
+      "future_reference_rows": 0,
+      "matched_rows": 82747,
+      "tolerance": "15min",
+      "unmatched_fraction": 0.0,
+      "unmatched_rows": 0
+    },
+    "aod": {
+      "absolute_time_delta_seconds_max": 4200.0,
+      "absolute_time_delta_seconds_median": 1800.0,
+      "absolute_time_delta_seconds_p95": 3000.0,
+      "future_reference_rows": 0,
+      "matched_rows": 82476,
+      "tolerance": "70min",
+      "unmatched_fraction": 0.0032750432039832258,
+      "unmatched_rows": 271
+    },
+    "omega": {
+      "absolute_time_delta_seconds_max": 3000.0,
+      "absolute_time_delta_seconds_median": 1800.0,
+      "absolute_time_delta_seconds_p95": 3000.0,
+      "future_reference_rows": 0,
+      "matched_rows": 82536,
+      "tolerance": "70min",
+      "unmatched_fraction": 0.002549941387603176,
+      "unmatched_rows": 211
+    }
+  },
+  "anchor_rows": 82747,
+  "aod_wavelength_nm": 550,
+  "artifact_scope": "Aggregated derived results; raw inputs and row-level joined values are excluded.",
+  "complete_rows": 82470,
+  "daily_summary_rows": 1645,
+  "dropped_inconsistent_atmosphere_rows": 6,
+  "dropped_total_rows": 277,
+  "sites": [
+    "tsukuba"
+  ],
+  "sources": {
+    "am": {
+      "columns": {
+        "datetime": [
+          "Date",
+          "Time"
+        ],
+        "site": "SiteName",
+        "value": "AM"
+      },
+      "csv_skiprows": 1,
+      "duplicate_rows": 0,
+      "end_of_day_24h_rows_rolled": 1826,
+      "file_glob": "**/*MET*.csv",
+      "files": [
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201101/10MET1101_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "24be34078658ef73ac3ffa6ade42a2f25ea4e7e577a217db40983a2e4f6990de",
+          "size_bytes": 178942
+        },
+        {
+          "raw_rows": 4032,
+          "relative_path": "tsukuba_AM/201102/10MET1102_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "491227bc4e2f0ee012f9f7e6ed475113be61c784cfb6f159ad0a72c99a65e82b",
+          "size_bytes": 162937
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201103/10MET1103_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "131a0963036ad3d8531c2ef3ada4c7e594a507e418ea5348a972fed3953e1068",
+          "size_bytes": 182289
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201104/10MET1104_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "883cf49a44d9aa557407238fe6dfc9519b786197b00f2d6a2901d95ffe3f3972",
+          "size_bytes": 178212
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201105/10MET1105_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "2d20ee403e58f34a42107e79d26b270f4b77c9cd9f673d4c7311d49deed73b86",
+          "size_bytes": 183473
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201106/10MET1106_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "157cb5012e5eb99c8500775fc517dad3a7c45b0e34d4d915350c28763885abaf",
+          "size_bytes": 167665
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201107/10MET1107_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "840de6e6ef0978779a18e9dd15be8834d372c0ad28f2907c7fd2eb6e0b0ae1c8",
+          "size_bytes": 172832
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201108/10MET1108_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "b96edf2eb6e4022fd1ed67bd1e083f9ffa2d9fcea4de30b6f5491d9b279dcd4b",
+          "size_bytes": 171460
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201109/10MET1109_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "7647addff99d1d826834a9eb8c94691faf47515513792301188db978e4e81919",
+          "size_bytes": 164228
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201110/10MET1110_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "7b0fdd5251d0a5904d000a3858c0ac409026e304e1a86aa2174d9cc12fe80e77",
+          "size_bytes": 172145
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201111/10MET1111_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "196d424c388f8f76f3381c5641c400f37c4827fd0c40a97c04d86e705e43a8cf",
+          "size_bytes": 164084
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201112/10MET1112_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "ddd3df820c3be3f5c9b8050f2fdb750816baeb2c5d43f9ebef31a21b5d969229",
+          "size_bytes": 166182
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201201/10MET1201_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "039ee65a60c07af87107e0b3361b179127020bf7375a2e634b1e9380dfe66e30",
+          "size_bytes": 162185
+        },
+        {
+          "raw_rows": 4176,
+          "relative_path": "tsukuba_AM/201202/10MET1202_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "80780b66cf1c80df3df82ec06653776e01ea0d029b0768a5139a27ad550ae3b2",
+          "size_bytes": 152968
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201203/10MET1203_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "89cec30e7d307a3218bec94c5fcc2604908577ee7fff4de07d4fd11e827d58fb",
+          "size_bytes": 165504
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201204/10MET1204_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "1e664c40bb789a78d6ebd40db1fa03c8dd5c36698d7dc227fef5e3555f80cf0d",
+          "size_bytes": 164216
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201205/10MET1205_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "10d587d11c53a41dcc859f2d715f3935decca8ff9436d7c57f9aaad557470a12",
+          "size_bytes": 172399
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201206/10MET1206_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "3124e77094f8cb879fe9c0b7b8688f06990242e70861684e5d923d2be3f856f4",
+          "size_bytes": 167670
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201207/10MET1207_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "6018167096beb5361c347a3288960ca2d3fc879a4d0daa5a6e1d9c85c4e086c5",
+          "size_bytes": 172804
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201208/10MET1208_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "c2b64da6c2edaaf246da3c938dd58007157820a179224bfc1241e534aa7291c5",
+          "size_bytes": 171407
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201209/10MET1209_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "904284f1fc41be36ba8748f121f987f58a717c75ace2641a341fcdfbe7272674",
+          "size_bytes": 164674
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201210/10MET1210_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "3ef5f0aed43779c568e2a21d84203883a9be9edf285badcbfc7f5e8a74fb84e9",
+          "size_bytes": 172208
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201211/10MET1211_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "1c113cf6a0947de45eccb85517841ea59d1669e6065617551e98aa29ef34411f",
+          "size_bytes": 162997
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201212/10MET1212_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "7cc0bcc80f3287392813988fedcbef84989ce7c00adc00b063dfbd4d1c7475b6",
+          "size_bytes": 166005
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201301/10MET1301_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "5659462bf0600f4fb839933feda74e2110e690591b345567cbda0e4d75d67ab8",
+          "size_bytes": 161993
+        },
+        {
+          "raw_rows": 4032,
+          "relative_path": "tsukuba_AM/201302/10MET1302_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "fbb5f1c5a7746478fbabf94017280318a4997ce05efa49342a10e1f6e7b1636f",
+          "size_bytes": 147641
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201303/10MET1303_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "34e215122abb465cc9ba296ff0019058ad6525f03a9057f774a6857d8634f5a9",
+          "size_bytes": 166512
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201304/10MET1304_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "bd8e75ed203a28e5d3458e7c099ed4778b79721b39473d07d51371c9ef3b0f0f",
+          "size_bytes": 164189
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201305/10MET1305_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "e0976993898882d20c254d5b915ac47ee23a389839c305fbd281e22f319e9821",
+          "size_bytes": 172233
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201306/10MET1306_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "54288b8e81bde9126ca396275d64b9437cd9751cfdc37b40423c813183f64ca7",
+          "size_bytes": 167665
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201307/10MET1307_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "81fe75dca88a3020c210be8adff89cca26fe0f36f7c846cf7f9a7a950fb0cfe4",
+          "size_bytes": 172832
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201308/10MET1308_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "d1fdc33ac97d8fff67cc3851d7aa13250da292903db46f1025b266c8d833a909",
+          "size_bytes": 171460
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201309/10MET1309_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "29bb1a12133b373d5428c05c2f6a4c0ff34213898e0f6561100bb5aecf8f989e",
+          "size_bytes": 164693
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201310/10MET1310_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "580fe960f1062e16582e75cdea0640f88349c39a3ff5109d9caf2b1a79cba1f1",
+          "size_bytes": 172209
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201311/10MET1311_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "0f39359f563c7a216bfe928bcc31563c2861afc0ea886d6b826847a00876dd50",
+          "size_bytes": 163377
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201312/10MET1312_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "09a6c7108e2d1813f3b018c838d722e7043a0da73a59bff3c134128659ae0b39",
+          "size_bytes": 166063
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201401/10MET1401_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "d562a8e63ae5b4d4483ffe71767e1c1a76d2195058fcc6847304aca7d86b5b2d",
+          "size_bytes": 162224
+        },
+        {
+          "raw_rows": 4032,
+          "relative_path": "tsukuba_AM/201402/10MET1402_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "b987269812eec566bbc526abcd60622fde61e099fac624666c50afb1686f6b49",
+          "size_bytes": 147768
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201403/10MET1403_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "c1148686cfea73e53e7b8ae6f4a13bd5e242ab931aea6dd4a5fbc56838dbf779",
+          "size_bytes": 166135
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201404/10MET1404_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "868ac5781bc3e86fd6811cc0c1288f4b7683ba510c7ba6879b4d0976bd8e360d",
+          "size_bytes": 164298
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201405/10MET1405_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "70ce20d977dd8ac719ec57d9c6bb6920b3a961992ed1501f3944dc48e84e6d30",
+          "size_bytes": 172351
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201406/10MET1406_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "135eaebb3e63808f3a71f624a64de6188dd74da2573d5548c250e94de26b8496",
+          "size_bytes": 167665
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201407/10MET1407_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "b5f205f425692cc7d0ba5cb2f5bf6754aeb38f5bb17a827c6f975bc64574c327",
+          "size_bytes": 172832
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201408/10MET1408_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "d7a62f20db9be027902be55bc562da49434c4cb03397ea411c9e360453b151c7",
+          "size_bytes": 171460
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201409/10MET1409_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "5183a8f7b0999e35c8d73458b4dd7081ed1d0cfe78dd4fc04c6ac64316904ffd",
+          "size_bytes": 164480
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201410/10MET1410_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "d25d1864583e5c67fc52e02cac406089ca53e63601eda136962d0cba80369565",
+          "size_bytes": 172431
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201411/10MET1411_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "cc3d59dabf897603b8f8d715ed4cc102c8f2e037bc00e226588fd7f6628dd11f",
+          "size_bytes": 163828
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201412/10MET1412_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "9d7d975c350f31ab90162f7ba35d32b9a6f147ed3028d1afb48cbdd57c298cb6",
+          "size_bytes": 166083
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201501/10MET1501_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "c19b6ec98ff3f0a9fa38fb90ad238e6d270befe4b9cfeb61a98e65169b03505c",
+          "size_bytes": 161799
+        },
+        {
+          "raw_rows": 4032,
+          "relative_path": "tsukuba_AM/201502/10MET1502_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "b06d027b23baa36680ef250d247b24edfb16e1b2f03909e92bd0346b477ece09",
+          "size_bytes": 147359
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201503/10MET1503_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "32cfdb688af4b2e471a7c50b07287e2096d00b3cdc914711340ccb683d9ef040",
+          "size_bytes": 166134
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201504/10MET1504_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "176085b2733161243f34d5a985db0a7e50085afa7308788dc090fbf15c108679",
+          "size_bytes": 164097
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201505/10MET1505_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "64f679deccb69283475dfd465bb84c210ff83f97aca8ec5014b1c57cab1f130c",
+          "size_bytes": 172373
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201506/10MET1506_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "33df1628ba3063fe2de8a0363b1bd26f7c2041c9c7ac7b8f3bbbcb997564a227",
+          "size_bytes": 167785
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201507/10MET1507_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "89aaf82bc9af8989e5497304a98c6e554a7e1f35b9a66b4f5564d9dcffde02b2",
+          "size_bytes": 172832
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201508/10MET1508_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "f48950e2ef26df46acd39c518057ff4ccfd56e99740e2a080eb65ca9a31ed3bd",
+          "size_bytes": 171460
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201509/10MET1509_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "ad371d70e5042fb43f92998ffeb0a15f9b6fec5b17a764f1cf851ae68c26add7",
+          "size_bytes": 164228
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201510/10MET1510_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "0bcece8762a0061740fbc3f8ab46d1b4ea4645741c3e1640aaf563a838330db0",
+          "size_bytes": 173149
+        },
+        {
+          "raw_rows": 4320,
+          "relative_path": "tsukuba_AM/201511/10MET1511_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "eea84f29652de72c89733705d61975f9f19bdac881db27725feaf08b2933985c",
+          "size_bytes": 164240
+        },
+        {
+          "raw_rows": 4464,
+          "relative_path": "tsukuba_AM/201512/10MET1512_301.csv",
+          "schema_sha256": "bbe8efbba124ba2268207f763385f59e2d7adf4f6fd3427b56557c112a5c967b",
+          "sha256": "f647c9b09d1878bb3b3b9260d6db96fc4aef3049048ff5ba37207b5cd2f2d2a8",
+          "size_bytes": 166694
+        }
+      ],
+      "input_label": "tsukuba_AM-20260629T044009Z-3-001",
+      "kind": "directory",
+      "matched_file_count": 60,
+      "maximum": 36.310608,
+      "minimum": 1.0188128,
+      "missing_value_rows": 130986,
+      "quality_rejected_rows": 0,
+      "raw_rows": 262944,
+      "sha256": "8150e12cdfaff6cb381fe8ba72aa32285173950a4cb145639788e00f46bb0645",
+      "target_timezone": "UTC",
+      "timezone": "Asia/Tokyo",
+      "unit": "dimensionless",
+      "valid_rows": 131958
+    },
+    "aod": {
+      "columns": {
+        "datetime": "time",
+        "site": "constant:tsukuba",
+        "value": "TOTEXTTAU"
+      },
+      "duplicate_rows": 0,
+      "end_of_day_24h_rows_rolled": 0,
+      "input_label": "tsukuba_only_aod_2011~2015_direct.csv",
+      "kind": "file",
+      "maximum": 2.5000136,
+      "minimum": 0.03948988,
+      "missing_value_rows": 0,
+      "quality_rejected_rows": 0,
+      "raw_rows": 40128,
+      "sha256": "10052e57deab5801398770672d6f14e670bf263c467546217ce5ca8710156b47",
+      "target_timezone": "UTC",
+      "timezone": "UTC",
+      "unit": "dimensionless",
+      "valid_rows": 40128
+    },
+    "ape": {
+      "columns": {
+        "datetime": "Datetime",
+        "site": "SiteNum",
+        "value": "APE"
+      },
+      "duplicate_rows": 141906,
+      "end_of_day_24h_rows_rolled": 0,
+      "input_label": "target_ape_tsukuba.pkl",
+      "kind": "file",
+      "maximum": 2.177727941195313,
+      "minimum": 1.623955536694235,
+      "missing_value_rows": 0,
+      "pickle_loader": "joblib",
+      "pickle_object_key": "target_dataframe",
+      "quality_rejected_rows": 0,
+      "raw_rows": 153700,
+      "sha256": "1fb946752552dac701fd9e2801de48e7d1f3a8a47a231f93b20d338f73a135f3",
+      "target_timezone": "UTC",
+      "timezone": "Asia/Tokyo",
+      "unit": "eV",
+      "valid_rows": 82747
+    },
+    "omega": {
+      "columns": {
+        "datetime": "time",
+        "site": "constant:tsukuba",
+        "value": "TQV"
+      },
+      "duplicate_rows": 0,
+      "end_of_day_24h_rows_rolled": 0,
+      "input_label": "tsukuba_only_tqv_2011~2015_direct.csv",
+      "kind": "file",
+      "maximum": 73.38208,
+      "minimum": 2.5437024,
+      "missing_value_rows": 0,
+      "quality_rejected_rows": 0,
+      "raw_rows": 40200,
+      "sha256": "3c96dde6eefa8f352e00f795c3e4ad462c8ed6cac7a94064ab44a853338fa4d6",
+      "target_timezone": "UTC",
+      "timezone": "UTC",
+      "unit": "kg/m2",
+      "valid_rows": 40200
+    }
+  },
+  "statistics": {
+    "am": {
+      "maximum": 17.164309,
+      "mean": 1.972460169011762,
+      "minimum": 1.0188128,
+      "standard_deviation": 1.2722870533219899
+    },
+    "aod": {
+      "maximum": 2.4922247,
+      "mean": 0.27467955066997907,
+      "minimum": 0.03948988,
+      "standard_deviation": 0.18377181443637153
+    },
+    "ape": {
+      "maximum": 2.173445078520796,
+      "mean": 1.8981629166478646,
+      "minimum": 1.623955536694235,
+      "standard_deviation": 0.04428627927665226
+    },
+    "omega": {
+      "maximum": 72.446,
+      "mean": 25.368243743157514,
+      "minimum": 2.5437024,
+      "standard_deviation": 17.33521911655939
+    }
+  },
+  "time_end": "2015-12-31T06:50:00+00:00",
+  "time_start": "2011-06-01T00:30:00+00:00",
+  "total_incomplete_fraction": 0.0033475533856212047
+}

@@ -1,0 +1,34 @@
+{
+  "beta_coefficients.csv": {
+    "sha256": "545e6c483512ba3db50566ad9e83c41eeea893cbc52dd53b9a4ea207384bfc35",
+    "size_bytes": 770
+  },
+  "join_validation.json": {
+    "sha256": "5e30dee53485e41231dc623ea0f36bf4d6e6936c3617368e47b14528cdef297e",
+    "size_bytes": 25248
+  },
+  "joined_data_daily_summary.csv": {
+    "sha256": "f6ad8d5100bd67f49f0948ae7ae13316aee052d3b9de65348a365927760c4f78",
+    "size_bytes": 226801
+  },
+  "resolved_config.yaml": {
+    "sha256": "006a631c197c5edfc734eb99de07d4c0df66fedf29b73d8e4e6bc81af6dbe444",
+    "size_bytes": 3530
+  },
+  "run_manifest.json": {
+    "sha256": "79609162b95850587e70d53a3424f638a3afeb2a7d3ce8923e4ba6a53f6342ac",
+    "size_bytes": 970
+  },
+  "split_manifest.json": {
+    "sha256": "ba8dbe8763a3922c746b955776c7cafe83b7f75ffaffc555c5234546e57d418e",
+    "size_bytes": 749
+  },
+  "test_metrics.csv": {
+    "sha256": "2bf9703f573a46f4c536629d812b6f6c4e2ec55178d87309b728abadbb0b08bb",
+    "size_bytes": 465
+  },
+  "training_history.csv": {
+    "sha256": "ff393a791218c6e332b76d6d5c66b4d834123544c8e9d17204fd982afc94553a",
+    "size_bytes": 379
+  }
+}

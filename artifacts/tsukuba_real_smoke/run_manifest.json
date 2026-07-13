@@ -1,0 +1,28 @@
+{
+  "best_epoch": 1,
+  "completed_at_utc": "2026-07-13T02:21:22.328791+00:00",
+  "elapsed_seconds": 56.335307,
+  "limitations": [
+    "Early stopping uses zero residual-history inputs; the correction gate and reported validation/test predictions use recursive rollout.",
+    "A site absent from beta training uses the global beta fallback.",
+    "Site generalisation cannot be claimed from a single-site dataset."
+  ],
+  "package_versions": {
+    "PyYAML": "6.0.3",
+    "matplotlib": "3.11.0",
+    "numpy": "2.5.1",
+    "pandas": "3.0.3",
+    "scipy": "1.18.0",
+    "torch": "2.13.0"
+  },
+  "platform": "Windows-11-10.0.26200-SP0",
+  "python": "3.12.13 (main, Jun 23 2026, 15:23:43) [MSC v.1944 64 bit (AMD64)]",
+  "seed": 42,
+  "started_at_utc": "2026-07-13T02:20:25.993484+00:00",
+  "test_target_used_as_feature": false,
+  "torch_device": "cpu",
+  "validation_target_used_for": [
+    "early stopping",
+    "correction gate calibration"
+  ]
+}

@@ -1,0 +1,76 @@
+# つくば実データ用のデータ契約。
+# 入力ファイル自体は変更せず、読み込み方だけを定義する。
+
+seed: 42
+
+data:
+  ape:
+    datetime_column: Datetime
+    value_column: APE
+    station_column: SiteNum
+    timezone: Asia/Tokyo
+    datetime_format: "%Y-%m-%d %H:%M:%S"
+    unit: eV
+    trusted_pickle: true
+    pickle_loader: joblib
+    pickle_object_key: target_dataframe
+    site_aliases: {"301": "tsukuba"}
+
+  am:
+    # 外側フォルダーの中から、月別METだけを決定的順序で読む。
+    file_glob: "**/*MET*.csv"
+    csv_skiprows: 1
+    datetime_column: null
+    date_column: Date
+    time_column: Time
+    value_column: AM
+    station_column: SiteName
+    timezone: Asia/Tokyo
+    datetime_format: "%Y/%m/%d %H:%M"
+    allow_24_hour_time: true
+    unit: dimensionless
+    encoding: cp932
+    delimiter: ","
+    missing_values: [-9999, -9999.0, ""]
+
+  aod:
+    datetime_column: time
+    value_column: TOTEXTTAU
+    station_column: null
+    constant_site_id: tsukuba
+    timezone: UTC
+    datetime_format: "%Y-%m-%d %H:%M:%S"
+    unit: dimensionless
+    encoding: utf-8-sig
+
+  omega:
+    datetime_column: time
+    value_column: TQV
+    station_column: null
+    constant_site_id: tsukuba
+    timezone: UTC
+    datetime_format: "%Y-%m-%d %H:%M:%S"
+    unit: kg/m2
+    encoding: utf-8-sig
+
+  target_timezone: UTC
+  local_feature_timezone: Asia/Tokyo
+  merge_direction: backward
+  allow_noncausal_alignment: false
+  am_merge_tolerance: 15min
+  aod_merge_tolerance: 70min
+  omega_merge_tolerance: 70min
+  max_unmatched_fraction: 0.20
+  max_total_incomplete_fraction: 0.20
+  max_outside_plausible_fraction: 0.01
+  max_atmosphere_time_difference: 5min
+  atmosphere_inconsistency_policy: drop
+  # APE pklは同一時刻に2系列があるが由来列が保存されていないため、
+  # 明示的に平均化し、manifestに重複件数を残す。
+  duplicate_policy: mean
+  aod_wavelength_nm: 550
+
+output:
+  root_dir: outputs
+  save_plots: true
+  plot_dpi: 160
