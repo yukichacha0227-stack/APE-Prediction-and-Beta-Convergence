@@ -41,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="YAML configuration path",
     )
     parser.add_argument("--ape-file", help="APE pickle/CSV path")
-    parser.add_argument("--am-file", help="AM CSV path")
+    parser.add_argument("--am-file", help="AM CSV file or CSV-directory path")
     parser.add_argument("--aod-file", help="AOD CSV path")
     parser.add_argument("--w-file", help="Precipitable-water (omega) CSV path")
     parser.add_argument(

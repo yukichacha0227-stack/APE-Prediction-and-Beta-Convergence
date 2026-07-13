@@ -1,0 +1,148 @@
+seed: 42
+data:
+  ape:
+    datetime_column: Datetime
+    date_column: null
+    time_column: null
+    value_column: APE
+    station_column: SiteNum
+    quality_column: null
+    allowed_quality_values: []
+    site_aliases:
+      '301': tsukuba
+    constant_site_id: null
+    timezone: Asia/Tokyo
+    datetime_format: '%Y-%m-%d %H:%M:%S'
+    unit: eV
+    encoding: utf-8-sig
+    delimiter: ','
+    file_glob: '**/*.csv'
+    csv_skiprows: 0
+    allow_24_hour_time: false
+    missing_values: []
+    trusted_pickle: true
+    pickle_loader: joblib
+    pickle_object_key: target_dataframe
+  am:
+    datetime_column: null
+    date_column: Date
+    time_column: Time
+    value_column: AM
+    station_column: SiteName
+    quality_column: null
+    allowed_quality_values: []
+    site_aliases: {}
+    constant_site_id: null
+    timezone: Asia/Tokyo
+    datetime_format: '%Y/%m/%d %H:%M'
+    unit: dimensionless
+    encoding: cp932
+    delimiter: ','
+    file_glob: '**/*MET*.csv'
+    csv_skiprows: 1
+    allow_24_hour_time: true
+    missing_values:
+    - -9999
+    - -9999.0
+    - ''
+    trusted_pickle: false
+    pickle_loader: pandas
+    pickle_object_key: null
+  aod:
+    datetime_column: time
+    date_column: null
+    time_column: null
+    value_column: TOTEXTTAU
+    station_column: null
+    quality_column: null
+    allowed_quality_values: []
+    site_aliases: {}
+    constant_site_id: tsukuba
+    timezone: UTC
+    datetime_format: '%Y-%m-%d %H:%M:%S'
+    unit: dimensionless
+    encoding: utf-8-sig
+    delimiter: ','
+    file_glob: '**/*.csv'
+    csv_skiprows: 0
+    allow_24_hour_time: false
+    missing_values: []
+    trusted_pickle: false
+    pickle_loader: pandas
+    pickle_object_key: null
+  omega:
+    datetime_column: time
+    date_column: null
+    time_column: null
+    value_column: TQV
+    station_column: null
+    quality_column: null
+    allowed_quality_values: []
+    site_aliases: {}
+    constant_site_id: tsukuba
+    timezone: UTC
+    datetime_format: '%Y-%m-%d %H:%M:%S'
+    unit: kg/m2
+    encoding: utf-8-sig
+    delimiter: ','
+    file_glob: '**/*.csv'
+    csv_skiprows: 0
+    allow_24_hour_time: false
+    missing_values: []
+    trusted_pickle: false
+    pickle_loader: pandas
+    pickle_object_key: null
+  target_timezone: UTC
+  local_feature_timezone: Asia/Tokyo
+  merge_direction: backward
+  allow_noncausal_alignment: false
+  am_merge_tolerance: 15min
+  aod_merge_tolerance: 70min
+  omega_merge_tolerance: 70min
+  max_unmatched_fraction: 0.2
+  max_total_incomplete_fraction: 0.2
+  max_outside_plausible_fraction: 0.01
+  max_atmosphere_time_difference: 5min
+  atmosphere_inconsistency_policy: drop
+  duplicate_policy: mean
+  aod_wavelength_nm: 550
+split:
+  train_fraction: 0.7
+  validation_fraction: 0.15
+  min_rows_per_split: 30
+  purge_steps: 6
+beta:
+  enforce_physical_signs: true
+  global_l2: 0.0001
+  local_shrinkage: 20.0
+  intercept_shrinkage_ratio: 0.1
+  min_samples_per_site: 50
+  oof_splits: 2
+  solver_tolerance: 1.0e-10
+mlp:
+  hidden_dims:
+  - 16
+  - 8
+  dropout: 0.15
+  residual_lags:
+  - 1
+  - 2
+  - 3
+  - 6
+  residual_history_max_gap: 30min
+  lag_dropout: 0.15
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  batch_size: 2048
+  max_epochs: 5
+  patience: 3
+  min_delta: 1.0e-07
+  huber_delta: 1.0
+  gradient_clip_norm: 5.0
+  device: auto
+  num_workers: 0
+  correction_clip_sigma: 4.0
+output:
+  root_dir: outputs
+  save_plots: false
+  plot_dpi: 160

@@ -8,6 +8,8 @@ seed: 42
 data:
   ape:
     datetime_column: null       # 例: Datetime
+    date_column: null           # 日付と時刻が別列なら両方を設定
+    time_column: null
     value_column: null          # 例: APE
     station_column: null        # 例: Station
     constant_site_id: null      # 地点列がない単地点データのみ、例: Tsukuba
@@ -17,6 +19,8 @@ data:
     datetime_format: null       # null は ISO 8601 のみ
     unit: eV
     trusted_pickle: false       # 信頼できるローカルpickleだけtrueへ変更
+    pickle_loader: pandas       # joblib圧縮pklだけ joblib を明示
+    pickle_object_key: null     # mapping内DataFrameのキーを完全一致で指定
     site_aliases: {}            # 例: {"つくば": "Tsukuba"}
     encoding: utf-8-sig
     delimiter: ","
@@ -24,6 +28,8 @@ data:
 
   am:
     datetime_column: null
+    date_column: null
+    time_column: null
     value_column: null
     station_column: null
     constant_site_id: null
@@ -32,6 +38,9 @@ data:
     unit: dimensionless
     encoding: utf-8-sig
     delimiter: ","
+    file_glob: "**/*.csv"       # ディレクトリ入力時の相対glob
+    csv_skiprows: 0             # 各CSVで読み飛ばす先頭行数
+    allow_24_hour_time: false   # trueなら24:00を翌日00:00へ厳密に変換
     missing_values: [-9999]
     site_aliases: {}
 
@@ -72,6 +81,7 @@ data:
   max_total_incomplete_fraction: 0.20
   max_outside_plausible_fraction: 0.01
   max_atmosphere_time_difference: 5min
+  atmosphere_inconsistency_policy: error  # dropは不整合行を記録して除外
   duplicate_policy: error
   aod_wavelength_nm: null       # 例: 550。製品間でβ_AODを比較するなら必須
 

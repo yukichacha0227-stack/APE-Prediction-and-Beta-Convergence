@@ -1,0 +1,3 @@
+﻿site,is_global,beta0,beta_am,beta_omega,beta_aod,label,n_samples,converged,solver_status,solver_message,solver_iterations,cost,optimality,condition_number,ill_conditioned,training_rmse,l2_or_shrinkage,uses_global_prior,active_bound_count
+__global__,True,1.9199029134519898,-0.022515656012357638,0.0009586266255425706,-0.013269395576474368,__global__,57728,True,3,The unconstrained solution is optimal.,0,16.835391633073463,4.408917675391422e-12,1.6139488025053477,False,0.024150901863441696,0.0001,True,0
+tsukuba,False,1.919902913527153,-0.022515656049837525,0.0009586266268005555,-0.013269395696773989,tsukuba,57728,True,3,The unconstrained solution is optimal.,0,16.83539157943896,1.6659612268998314e-11,1.6139488025053477,False,0.024150901863441696,20.0,True,0

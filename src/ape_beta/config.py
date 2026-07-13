@@ -18,6 +18,8 @@ class SourceConfig:
     """Schema and physical metadata for one source file."""
 
     datetime_column: str | None = None
+    date_column: str | None = None
+    time_column: str | None = None
     value_column: str | None = None
     station_column: str | None = None
     quality_column: str | None = None
@@ -29,8 +31,13 @@ class SourceConfig:
     unit: str | None = None
     encoding: str = "utf-8-sig"
     delimiter: str = ","
+    file_glob: str = "**/*.csv"
+    csv_skiprows: int = 0
+    allow_24_hour_time: bool = False
     missing_values: list[Any] = field(default_factory=list)
     trusted_pickle: bool = False
+    pickle_loader: str = "pandas"
+    pickle_object_key: str | None = None
 
 
 @dataclass
@@ -58,6 +65,7 @@ class DataConfig:
     max_total_incomplete_fraction: float = 0.20
     max_outside_plausible_fraction: float = 0.01
     max_atmosphere_time_difference: str = "5min"
+    atmosphere_inconsistency_policy: str = "error"
     duplicate_policy: str = "error"
     aod_wavelength_nm: float | None = None
 
@@ -179,6 +187,10 @@ def validate_config(config: RunConfig) -> None:
         )
     if config.data.duplicate_policy not in {"error", "mean"}:
         raise ConfigurationError("data.duplicate_policy must be error or mean.")
+    if config.data.atmosphere_inconsistency_policy not in {"error", "drop"}:
+        raise ConfigurationError(
+            "data.atmosphere_inconsistency_policy must be error or drop."
+        )
     if not 0.0 <= config.data.max_unmatched_fraction < 1.0:
         raise ConfigurationError(
             "data.max_unmatched_fraction must be in [0, 1)."
@@ -211,7 +223,8 @@ def validate_config(config: RunConfig) -> None:
         except ZoneInfoNotFoundError as exc:
             raise ConfigurationError(f"{name} is not a valid IANA timezone: {value}") from exc
     for source_name in ("ape", "am", "aod", "omega"):
-        source_timezone = getattr(config.data, source_name).timezone
+        source = getattr(config.data, source_name)
+        source_timezone = source.timezone
         if source_timezone:
             try:
                 ZoneInfo(source_timezone)
@@ -219,6 +232,47 @@ def validate_config(config: RunConfig) -> None:
                 raise ConfigurationError(
                     f"data.{source_name}.timezone is invalid: {source_timezone}"
                 ) from exc
+        if (source.date_column is None) != (source.time_column is None):
+            raise ConfigurationError(
+                f"data.{source_name}.date_column and time_column must be set together."
+            )
+        if source.datetime_column is not None and source.date_column is not None:
+            raise ConfigurationError(
+                f"data.{source_name}.datetime_column cannot be combined with "
+                "date_column/time_column."
+            )
+        if source.allow_24_hour_time and source.date_column is None:
+            raise ConfigurationError(
+                f"data.{source_name}.allow_24_hour_time requires date_column/time_column."
+            )
+        if (
+            isinstance(source.csv_skiprows, bool)
+            or not isinstance(source.csv_skiprows, int)
+            or source.csv_skiprows < 0
+        ):
+            raise ConfigurationError(
+                f"data.{source_name}.csv_skiprows must be a non-negative integer."
+            )
+        if not isinstance(source.file_glob, str) or not source.file_glob.strip():
+            raise ConfigurationError(
+                f"data.{source_name}.file_glob must be a non-empty relative glob."
+            )
+        glob_path = Path(source.file_glob)
+        if glob_path.is_absolute() or glob_path.drive or ".." in glob_path.parts:
+            raise ConfigurationError(
+                f"data.{source_name}.file_glob must stay within the input directory."
+            )
+        if source.pickle_loader not in {"pandas", "joblib"}:
+            raise ConfigurationError(
+                f"data.{source_name}.pickle_loader must be pandas or joblib."
+            )
+        if source.pickle_object_key is not None and (
+            not isinstance(source.pickle_object_key, str)
+            or not source.pickle_object_key.strip()
+        ):
+            raise ConfigurationError(
+                f"data.{source_name}.pickle_object_key must be a non-empty string."
+            )
     if config.beta.min_samples_per_site < 4:
         raise ConfigurationError("beta.min_samples_per_site must be at least 4.")
     if config.beta.oof_splits < 2:

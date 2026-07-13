@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import joblib
 import pandas as pd
 import pytest
 
@@ -148,3 +149,129 @@ def test_unnamed_datetime_index_pickle_is_supported(tmp_path: Path) -> None:
     config.ape.datetime_column = None
     bundle = load_and_align(paths, config)
     assert len(bundle.frame) == 2
+
+
+def _write_am_collection_file(path: Path, rows: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    content = "legacy header kept in place\n"
+    content += "SiteNum,SiteName,Date,Time,Remark,AM\n"
+    content += "\n".join(rows) + "\n"
+    path.write_text(content, encoding="cp932")
+
+
+def test_nested_am_csv_collection_and_24_hour_rollover(tmp_path: Path) -> None:
+    paths = _write_four_files(tmp_path)
+    am_root = tmp_path / "am_collection"
+    _write_am_collection_file(
+        am_root / "202401" / "10MET2401a_301.csv",
+        [
+            "301,tsukuba,2024/1/1,09:00,0,1.2",
+            "301,tsukuba,2024/1/1,24:00,0,",
+        ],
+    )
+    _write_am_collection_file(
+        am_root / "202401" / "10MET2401b_301.csv",
+        ["301,tsukuba,2024/1/1,10:00,0,1.3"],
+    )
+    paths = InputPaths(paths.ape, am_root, paths.aod, paths.omega)
+    config = _config()
+    config.am = SourceConfig(
+        date_column="Date",
+        time_column="Time",
+        value_column="AM",
+        station_column="SiteName",
+        timezone="Asia/Tokyo",
+        datetime_format="%Y/%m/%d %H:%M",
+        unit="dimensionless",
+        encoding="cp932",
+        file_glob="**/*MET*.csv",
+        csv_skiprows=1,
+        allow_24_hour_time=True,
+        site_aliases={"tsukuba": "Tsukuba"},
+    )
+
+    bundle = load_and_align(paths, config)
+
+    assert bundle.frame["am"].tolist() == [1.2, 1.3]
+    report = bundle.report["sources"]["am"]
+    assert report["kind"] == "directory"
+    assert report["matched_file_count"] == 2
+    assert report["end_of_day_24h_rows_rolled"] == 1
+    assert report["missing_value_rows"] == 1
+    assert [member["relative_path"] for member in report["files"]] == [
+        "202401/10MET2401a_301.csv",
+        "202401/10MET2401b_301.csv",
+    ]
+
+
+def test_am_collection_rejects_schema_drift(tmp_path: Path) -> None:
+    paths = _write_four_files(tmp_path)
+    am_root = tmp_path / "am_collection"
+    _write_am_collection_file(
+        am_root / "10MET2401_301.csv",
+        ["301,tsukuba,2024/1/1,09:00,0,1.2"],
+    )
+    bad = am_root / "10MET2402_301.csv"
+    bad.write_text(
+        "legacy\nSiteNum,SiteName,Date,Time,Remark,AM,unexpected\n"
+        "301,tsukuba,2024/1/1,10:00,0,1.3,x\n",
+        encoding="cp932",
+    )
+    paths = InputPaths(paths.ape, am_root, paths.aod, paths.omega)
+    config = _config()
+    config.am = SourceConfig(
+        date_column="Date",
+        time_column="Time",
+        value_column="AM",
+        station_column="SiteName",
+        timezone="Asia/Tokyo",
+        datetime_format="%Y/%m/%d %H:%M",
+        unit="dimensionless",
+        encoding="cp932",
+        file_glob="**/*MET*.csv",
+        csv_skiprows=1,
+    )
+
+    with pytest.raises(DataContractError, match="schema mismatch"):
+        load_and_align(paths, config)
+
+
+def test_joblib_mapping_requires_explicit_key_and_loads_safely(
+    tmp_path: Path,
+) -> None:
+    paths = _write_four_files(tmp_path)
+    ape = pd.read_pickle(paths.ape)
+    joblib.dump(
+        {"target_dataframe": ape, "processor_config": {"source": "test"}},
+        paths.ape,
+        compress=3,
+    )
+    config = _config()
+    config.ape.pickle_loader = "joblib"
+    with pytest.raises(DataContractError, match="pickle_object_key"):
+        load_and_align(paths, config)
+
+    config.ape.pickle_object_key = "target_dataframe"
+    bundle = load_and_align(paths, config)
+    assert len(bundle.frame) == 2
+    report = bundle.report["sources"]["ape"]
+    assert report["pickle_loader"] == "joblib"
+    assert report["pickle_object_key"] == "target_dataframe"
+
+
+def test_inconsistent_atmosphere_rows_can_be_explicitly_dropped(
+    tmp_path: Path,
+) -> None:
+    paths = _write_four_files(tmp_path)
+    omega = pd.read_csv(paths.omega).iloc[[0]].copy()
+    omega.to_csv(paths.omega, index=False)
+
+    with pytest.raises(DataContractError, match="same atmospheric state"):
+        load_and_align(paths, _config())
+
+    config = _config()
+    config.atmosphere_inconsistency_policy = "drop"
+    config.max_total_incomplete_fraction = 0.75
+    bundle = load_and_align(paths, config)
+    assert len(bundle.frame) == 1
+    assert bundle.report["dropped_inconsistent_atmosphere_rows"] == 1

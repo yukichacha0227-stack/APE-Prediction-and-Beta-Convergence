@@ -1,6 +1,6 @@
 # APE Prediction and Beta Convergence
 
-AM（Air Mass）、可降水量 ω、AODから地点別の物理係数 β を推定し、線形物理モデルで説明できないAPE残差をMLPで補正する研究用パイプラインです。実データを含めず、合成データだけで全処理を確認できます。
+AM（Air Mass）、可降水量 ω、AODから地点別の物理係数 β を推定し、線形物理モデルで説明できないAPE残差をMLPで補正する研究用パイプラインです。元の実データは含めず、合成データで全処理を確認できます。実データの結合・学習スモーク結果は `artifacts/tsukuba_real_smoke/` に、行レベル値を除いた派生成果物として保存しています。
 
 ## モデル構成
 
@@ -86,7 +86,7 @@ w_file   = "xxx.csv"
 ```powershell
 & .\.venv\Scripts\python.exe ".\APE予測・ベータ収束.py" `
   --ape-file "C:\data\ape.pkl" `
-  --am-file "C:\data\am.csv" `
+  --am-file "C:\data\am_folder" `
   --aod-file "C:\data\aod.csv" `
   --w-file "C:\data\omega.csv"
 ```
@@ -94,6 +94,8 @@ w_file   = "xxx.csv"
 ### 2. データ契約を設定する
 
 `config/default_config.yaml` で、各ファイルの日時列・値列・地点列・タイムゾーンを設定します。完全一致する安全な別名（`Datetime`, `APE`, `AM`, `AOD`, `Omega`, `Station`など）は自動解決できますが、候補が0件または複数件なら停止します。
+
+このリポジトリには、つくばの実データ構成に合わせた `config/tsukuba_config.yaml` も同梱しています。データ本体やフォルダ構成は変更しません。
 
 単地点で地点列がない場合も、地点名をファイル名から推測しません。
 
@@ -109,10 +111,18 @@ data:
     trusted_pickle: true  # 既定false。信頼できる自作ファイルだけ明示的に許可
 
   am:
-    datetime_column: Datetime
+    # 外側フォルダーを指定し、必要なCSV系列だけを再帰的に選択できる
+    file_glob: "**/*MET*.csv"
+    csv_skiprows: 1
+    datetime_column: null
+    date_column: Date
+    time_column: Time
     value_column: AM
-    constant_site_id: Tsukuba
+    station_column: SiteName
     timezone: Asia/Tokyo
+    datetime_format: "%Y/%m/%d %H:%M"
+    allow_24_hour_time: true
+    encoding: cp932
     unit: dimensionless
 
   aod:
@@ -133,9 +143,13 @@ data:
 注意点は次のとおりです。
 
 - pickleは読み込み時にコードを実行し得るため、自分で作成した信頼できるファイルだけを使ってください。
+- joblib圧縮PKLはmimetypeを自動推測しません。`pickle_loader: joblib`を指定し、dict内のDataFrameは`pickle_object_key`で明示的に選びます。
+- ディレクトリ入力は元CSVを変更せず、`file_glob`に一致するCSVだけを決定的順序で結合します。列名または列順が1ファイルでも異なれば停止し、ファイル別と集約SHA-256をmanifestに残します。
+- `allow_24_hour_time: true`は分離した日付＋時刻列の厳密な`24:00`だけを翌日`00:00`に変換し、変換件数をmanifestに記録します。
 - naive datetimeには元のタイムゾーン指定が必須です。MERRA-2をUTC、NEDOをJSTとして扱う場合は別々に明示します。
 - APEを結合の左表とし、既定では `direction: backward` です。許容時間はAMが15分、AOD/ωが70分で、各採用ソース時刻と時間差を保存します。
 - AODとωの採用時刻が既定で5分を超えて異なると停止します。
+- 欠測によりAODとωが異なる大気状態を参照する行は、既定では停止します。`atmosphere_inconsistency_policy: drop`を明示した場合のみ除外し、件数をmanifestに残します。
 - AODの観測波長を `aod_wavelength_nm` に記録してください。未指定でも学習できますが、異なる製品・波長の `β_AOD` を直接比較できません。
 - NEDO品質フラグを使う場合は `quality_column` と `allowed_quality_values` を明示します。たとえば `Remark` の1と2だけなら `[1, 2]` です。
 - 負のAOD/ω、0以下のAM/APE、無限値、未宣言の非数値はclipせずエラーにします。

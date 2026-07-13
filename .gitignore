@@ -13,6 +13,7 @@ htmlcov/
 研究引継ぎ用マスタープロンプト.md
 venv/
 outputs/
+入力/
 data/raw/
 data/processed/
 data/demo/*.pkl

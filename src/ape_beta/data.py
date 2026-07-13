@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import unicodedata
 import warnings
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
+import joblib
 
 from .config import DataConfig, SourceConfig
 from .exceptions import AmbiguousColumnError, DataContractError
@@ -131,9 +134,209 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _read_raw(path: Path, config: SourceConfig, source_name: str) -> pd.DataFrame:
+def _schema_sha256(columns: pd.Index) -> str:
+    payload = json.dumps(
+        [str(column) for column in columns],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _read_csv_file(
+    path: Path, config: SourceConfig, source_name: str, display_path: str
+) -> pd.DataFrame:
+    if (
+        isinstance(config.csv_skiprows, bool)
+        or not isinstance(config.csv_skiprows, int)
+        or config.csv_skiprows < 0
+    ):
+        raise DataContractError(
+            f"{source_name}: csv_skiprows must be a non-negative integer."
+        )
+    try:
+        return pd.read_csv(
+            path,
+            encoding=config.encoding,
+            sep=config.delimiter,
+            skiprows=config.csv_skiprows,
+            na_values=config.missing_values or None,
+            keep_default_na=True,
+        )
+    except UnicodeDecodeError as exc:
+        raise DataContractError(
+            f"{source_name}: CSV encoding '{config.encoding}' failed for "
+            f"'{display_path}'. Set the correct encoding explicitly (for example cp932)."
+        ) from exc
+    except (OSError, pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
+        raise DataContractError(
+            f"{source_name}: failed to read CSV '{display_path}': {exc}"
+        ) from exc
+
+
+def _validate_directory_glob(config: SourceConfig, source_name: str) -> str:
+    pattern = config.file_glob
+    if not isinstance(pattern, str) or not pattern.strip():
+        raise DataContractError(
+            f"{source_name}: file_glob must be a non-empty relative glob."
+        )
+    glob_path = Path(pattern)
+    if glob_path.is_absolute() or glob_path.drive or ".." in glob_path.parts:
+        raise DataContractError(
+            f"{source_name}: file_glob '{pattern}' may not leave the input directory."
+        )
+    return pattern
+
+
+def _relative_member_path(root: Path, member: Path) -> str:
+    return unicodedata.normalize("NFC", member.relative_to(root).as_posix())
+
+
+def _discover_csv_files(
+    root: Path, config: SourceConfig, source_name: str
+) -> list[tuple[str, Path]]:
+    pattern = _validate_directory_glob(config, source_name)
+    if root.is_symlink():
+        raise DataContractError(
+            f"{source_name}: the input collection directory may not be a symbolic link: "
+            f"'{root}'."
+        )
+    root_resolved = root.resolve()
+    try:
+        candidates = [
+            candidate for candidate in root.glob(pattern) if candidate.is_file()
+        ]
+    except (OSError, ValueError) as exc:
+        raise DataContractError(
+            f"{source_name}: invalid or unreadable file_glob '{pattern}' under '{root}'."
+        ) from exc
+    if not candidates:
+        raise DataContractError(
+            f"{source_name}: directory '{root}' contains no files matching "
+            f"file_glob '{pattern}'."
+        )
+
+    discovered: list[tuple[str, Path]] = []
+    for candidate in candidates:
+        relative = _relative_member_path(root, candidate)
+        current = candidate
+        while current != root:
+            if current.is_symlink():
+                raise DataContractError(
+                    f"{source_name}: symbolic links are not accepted in input collections: "
+                    f"'{relative}'."
+                )
+            current = current.parent
+        try:
+            candidate.resolve().relative_to(root_resolved)
+        except ValueError as exc:
+            raise DataContractError(
+                f"{source_name}: collection member resolves outside the input directory: "
+                f"'{relative}'."
+            ) from exc
+        if candidate.suffix.casefold() != ".csv":
+            raise DataContractError(
+                f"{source_name}: directory collections may contain only CSV matches; "
+                f"file_glob '{pattern}' selected '{relative}'."
+            )
+        discovered.append((relative, candidate))
+
+    discovered.sort(key=lambda item: (item[0].casefold(), item[0]))
+    normalised_names = [relative.casefold() for relative, _ in discovered]
+    if len(normalised_names) != len(set(normalised_names)):
+        raise DataContractError(
+            f"{source_name}: file_glob '{pattern}' produced ambiguous member paths "
+            "after Unicode/case normalisation."
+        )
+    return discovered
+
+
+def _read_csv_collection(
+    path: Path, config: SourceConfig, source_name: str
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    discovered = _discover_csv_files(path, config, source_name)
+    frames: list[pd.DataFrame] = []
+    member_reports: list[dict[str, Any]] = []
+    expected_columns: list[str] | None = None
+    expected_path: str | None = None
+
+    for relative, member in discovered:
+        try:
+            stat_before = member.stat()
+        except OSError as exc:
+            raise DataContractError(
+                f"{source_name}: cannot inspect collection member '{relative}': {exc}"
+            ) from exc
+        frame = _read_csv_file(member, config, source_name, relative)
+        if frame.empty:
+            raise DataContractError(
+                f"{source_name}: collection member is empty after csv_skiprows="
+                f"{config.csv_skiprows}: '{relative}'."
+            )
+        columns = [str(column) for column in frame.columns]
+        if expected_columns is None:
+            expected_columns = columns
+            expected_path = relative
+        elif columns != expected_columns:
+            missing = [column for column in expected_columns if column not in columns]
+            extra = [column for column in columns if column not in expected_columns]
+            order_only = not missing and not extra
+            raise DataContractError(
+                f"{source_name}: CSV schema mismatch in '{relative}' compared with "
+                f"'{expected_path}'. Missing={missing}, extra={extra}, "
+                f"column_order_mismatch={order_only}."
+            )
+        try:
+            member_hash = _sha256(member)
+            stat_after = member.stat()
+        except OSError as exc:
+            raise DataContractError(
+                f"{source_name}: cannot hash collection member '{relative}': {exc}"
+            ) from exc
+        if (
+            stat_before.st_size != stat_after.st_size
+            or stat_before.st_mtime_ns != stat_after.st_mtime_ns
+        ):
+            raise DataContractError(
+                f"{source_name}: collection member changed while it was being read: "
+                f"'{relative}'."
+            )
+        frames.append(frame)
+        member_reports.append(
+            {
+                "relative_path": relative,
+                "size_bytes": int(stat_after.st_size),
+                "sha256": member_hash,
+                "raw_rows": int(len(frame)),
+                "schema_sha256": _schema_sha256(frame.columns),
+            }
+        )
+
+    collection_digest = hashlib.sha256()
+    for member in member_reports:
+        collection_digest.update(member["relative_path"].encode("utf-8"))
+        collection_digest.update(b"\0")
+        collection_digest.update(member["sha256"].encode("ascii"))
+        collection_digest.update(b"\0")
+    return pd.concat(frames, ignore_index=True, sort=False), {
+        "path": str(path.resolve()),
+        "kind": "directory",
+        "file_glob": config.file_glob,
+        "csv_skiprows": config.csv_skiprows,
+        "matched_file_count": len(member_reports),
+        "sha256": collection_digest.hexdigest(),
+        "files": member_reports,
+    }
+
+
+def _read_raw(
+    path: Path, config: SourceConfig, source_name: str
+) -> tuple[pd.DataFrame, dict[str, Any]]:
     if not path.exists():
-        raise DataContractError(f"{source_name}: input file not found: {path}")
+        raise DataContractError(f"{source_name}: input path not found: {path}")
+    if path.is_dir():
+        return _read_csv_collection(path, config, source_name)
+
     suffix = path.suffix.casefold()
     if suffix in {".pkl", ".pickle"}:
         if not config.trusted_pickle:
@@ -146,7 +349,34 @@ def _read_raw(path: Path, config: SourceConfig, source_name: str) -> pd.DataFram
             RuntimeWarning,
             stacklevel=2,
         )
-        obj = pd.read_pickle(path)
+        if config.pickle_loader == "pandas":
+            obj = pd.read_pickle(path)
+        elif config.pickle_loader == "joblib":
+            obj = joblib.load(path, mmap_mode=None)
+        else:
+            raise DataContractError(
+                f"{source_name}: unsupported pickle_loader '{config.pickle_loader}'. "
+                "Use pandas or joblib."
+            )
+        if config.pickle_object_key is not None:
+            if not isinstance(obj, Mapping):
+                raise DataContractError(
+                    f"{source_name}: pickle_object_key is configured, but the loaded "
+                    f"object is {type(obj).__name__}, not a mapping."
+                )
+            if config.pickle_object_key not in obj:
+                available = sorted(str(key) for key in obj)[:20]
+                raise DataContractError(
+                    f"{source_name}: pickle key '{config.pickle_object_key}' was not "
+                    f"found. Available top-level keys: {available}."
+                )
+            obj = obj[config.pickle_object_key]
+        elif isinstance(obj, Mapping):
+            available = sorted(str(key) for key in obj)[:20]
+            raise DataContractError(
+                f"{source_name}: pickle contains a mapping. Set pickle_object_key "
+                f"explicitly; available top-level keys: {available}."
+            )
         if isinstance(obj, pd.Series):
             value_name = obj.name or source_name
             frame = obj.rename(value_name).to_frame()
@@ -168,21 +398,20 @@ def _read_raw(path: Path, config: SourceConfig, source_name: str) -> pd.DataFram
                 f"{source_name}: pickle must contain a pandas DataFrame or Series, "
                 f"not {type(obj).__name__}."
             )
-        return frame
+        return frame, {
+            "path": str(path.resolve()),
+            "kind": "file",
+            "sha256": _sha256(path),
+            "pickle_loader": config.pickle_loader,
+            "pickle_object_key": config.pickle_object_key,
+        }
     if suffix == ".csv":
-        try:
-            return pd.read_csv(
-                path,
-                encoding=config.encoding,
-                sep=config.delimiter,
-                na_values=config.missing_values or None,
-                keep_default_na=True,
-            )
-        except UnicodeDecodeError as exc:
-            raise DataContractError(
-                f"{source_name}: CSV encoding '{config.encoding}' failed. "
-                "Set the correct encoding explicitly (for example cp932)."
-            ) from exc
+        frame = _read_csv_file(path, config, source_name, str(path))
+        return frame, {
+            "path": str(path.resolve()),
+            "kind": "file",
+            "sha256": _sha256(path),
+        }
     raise DataContractError(
         f"{source_name}: unsupported extension '{path.suffix}'. Use CSV, PKL, or PICKLE."
     )
@@ -213,6 +442,7 @@ def _parse_datetime(
     config: SourceConfig,
     source_name: str,
     target_timezone: str,
+    rollover_mask: pd.Series | None = None,
 ) -> pd.Series:
     if pd.api.types.is_numeric_dtype(values):
         raise DataContractError(
@@ -230,8 +460,16 @@ def _parse_datetime(
             parsed = pd.to_datetime(
                 values, format=date_format, errors="coerce", utc=True
             )
+            if rollover_mask is not None and rollover_mask.any():
+                parsed.loc[rollover_mask] = (
+                    parsed.loc[rollover_mask] + pd.Timedelta(days=1)
+                )
         else:
             parsed = pd.to_datetime(values, format=date_format, errors="coerce")
+            if rollover_mask is not None and rollover_mask.any():
+                parsed.loc[rollover_mask] = (
+                    parsed.loc[rollover_mask] + pd.Timedelta(days=1)
+                )
             if config.timezone is None:
                 raise DataContractError(
                     f"{source_name}: timestamps are timezone-naive. Set data.{source_name}.timezone "
@@ -254,7 +492,9 @@ def _parse_datetime(
             f"{source_name}: {int(invalid.sum())} timestamp(s) are invalid; "
             f"examples: {examples}. Set datetime_format explicitly if needed."
         )
-    return parsed.dt.tz_convert(target_timezone)
+    # pandas 3 can preserve different input precisions (for example PKL=ns,
+    # CSV=us); merge_asof requires the join dtypes to match exactly.
+    return parsed.dt.tz_convert(target_timezone).dt.as_unit("ns")
 
 
 def _validate_unit(source_name: str, config: SourceConfig) -> None:
@@ -346,13 +586,56 @@ def _normalise_source(
     data_config: DataConfig,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     _validate_unit(source_name, config)
-    raw = _read_raw(path, config, source_name)
+    raw, input_report = _read_raw(path, config, source_name)
     if raw.empty:
         raise DataContractError(f"{source_name}: input is empty: {path}")
     raw, quality_rejected = _apply_quality_filter(raw, config, source_name)
-    datetime_column = _resolve_column(
-        raw.columns, config.datetime_column, "datetime", source_name
-    )
+    if (config.date_column is None) != (config.time_column is None):
+        raise DataContractError(
+            f"{source_name}: date_column and time_column must be configured together."
+        )
+    if config.datetime_column is not None and config.date_column is not None:
+        raise DataContractError(
+            f"{source_name}: datetime_column cannot be combined with "
+            "date_column/time_column."
+        )
+    rollover_mask: pd.Series | None = None
+    rollover_count = 0
+    if config.date_column is not None and config.time_column is not None:
+        date_column = _resolve_column(
+            raw.columns, config.date_column, "datetime", source_name
+        )
+        time_column = _resolve_column(
+            raw.columns, config.time_column, "datetime", source_name
+        )
+        date_values = raw[date_column].astype("string").str.strip()
+        time_values = raw[time_column].astype("string").str.strip()
+        valid_24 = time_values.str.fullmatch(
+            r"24:00(?::00(?:\.0+)?)?", na=False
+        )
+        invalid_24 = time_values.str.match(r"24:", na=False) & ~valid_24
+        if invalid_24.any():
+            examples = time_values.loc[invalid_24].head(5).tolist()
+            raise DataContractError(
+                f"{source_name}: only 24:00 (optionally with zero seconds) is a valid "
+                f"end-of-day time; examples: {examples}."
+            )
+        if valid_24.any() and not config.allow_24_hour_time:
+            raise DataContractError(
+                f"{source_name}: found {int(valid_24.sum())} end-of-day 24:00 value(s). "
+                "Set allow_24_hour_time: true to interpret them as 00:00 on the next day."
+            )
+        rollover_mask = valid_24
+        rollover_count = int(valid_24.sum())
+        normalised_time = time_values.str.replace(r"^24(?=:)", "00", regex=True)
+        datetime_input = date_values + " " + normalised_time
+        datetime_columns: str | list[str] = [date_column, time_column]
+    else:
+        datetime_column = _resolve_column(
+            raw.columns, config.datetime_column, "datetime", source_name
+        )
+        datetime_input = raw[datetime_column]
+        datetime_columns = datetime_column
     value_column = _resolve_column(
         raw.columns, config.value_column, source_name, source_name
     )
@@ -370,7 +653,11 @@ def _normalise_source(
         )
 
     datetime_values = _parse_datetime(
-        raw[datetime_column], config, source_name, data_config.target_timezone
+        datetime_input,
+        config,
+        source_name,
+        data_config.target_timezone,
+        rollover_mask=rollover_mask,
     )
     validation = _validate_values(
         raw[value_column], source_name, data_config.max_outside_plausible_fraction
@@ -422,21 +709,21 @@ def _normalise_source(
     normalised = normalised.sort_values(["site", "datetime"], kind="mergesort")
 
     report = {
-        "path": str(path.resolve()),
-        "sha256": _sha256(path),
+        **input_report,
         "raw_rows": int(len(raw) + quality_rejected),
         "quality_rejected_rows": quality_rejected,
         "missing_value_rows": missing_value_rows,
         "duplicate_rows": duplicate_rows,
         "valid_rows": int(len(normalised)),
         "columns": {
-            "datetime": datetime_column,
+            "datetime": datetime_columns,
             "site": station_column or f"constant:{config.constant_site_id}",
             "value": value_column,
         },
         "timezone": config.timezone or "embedded offset",
         "target_timezone": data_config.target_timezone,
         "unit": config.unit,
+        "end_of_day_24h_rows_rolled": rollover_count,
         **validation,
     }
     quality_like = {
@@ -575,12 +862,15 @@ def load_and_align(paths: InputPaths, config: DataConfig) -> DataBundle:
     ).abs()
     allowed_delta = pd.Timedelta(config.max_atmosphere_time_difference)
     inconsistent = atmospheric_delta > allowed_delta
-    if inconsistent.any():
+    inconsistent_rows = int(inconsistent.sum())
+    if inconsistent_rows and config.atmosphere_inconsistency_policy == "error":
         raise DataContractError(
             f"AOD and omega source times differ by more than {allowed_delta} for "
-            f"{int(inconsistent.sum())} aligned row(s). They would not represent the same "
+            f"{inconsistent_rows} aligned row(s). They would not represent the same "
             "atmospheric state."
         )
+    if inconsistent_rows:
+        base = base.drop(index=atmospheric_delta.index[inconsistent]).copy()
 
     complete = base.dropna(subset=["ape", "am", "aod", "omega"]).copy()
     complete = complete.sort_values(["datetime", "site"], kind="mergesort")
@@ -600,6 +890,7 @@ def load_and_align(paths: InputPaths, config: DataConfig) -> DataBundle:
         "anchor_rows": int(anchor_rows),
         "complete_rows": int(len(complete)),
         "dropped_unmatched_rows": int(anchor_rows - len(complete)),
+        "dropped_inconsistent_atmosphere_rows": inconsistent_rows,
         "total_incomplete_fraction": total_incomplete_fraction,
         "site_count": int(complete["site"].nunique()),
         "sites": sorted(complete["site"].astype(str).unique().tolist()),
@@ -675,11 +966,14 @@ def load_predictor_inputs(
     inconsistent = atmospheric_delta > pd.Timedelta(
         config.max_atmosphere_time_difference
     )
-    if inconsistent.any():
+    inconsistent_rows = int(inconsistent.sum())
+    if inconsistent_rows and config.atmosphere_inconsistency_policy == "error":
         raise DataContractError(
             f"Inference AOD/omega source times are inconsistent for "
-            f"{int(inconsistent.sum())} row(s)."
+            f"{inconsistent_rows} row(s)."
         )
+    if inconsistent_rows:
+        base = base.drop(index=atmospheric_delta.index[inconsistent]).copy()
     complete = base.dropna(subset=["am", "aod", "omega"]).copy()
     incomplete_fraction = 1.0 - len(complete) / anchor_rows
     if incomplete_fraction > config.max_total_incomplete_fraction:
@@ -696,6 +990,7 @@ def load_predictor_inputs(
             "anchor": "am",
             "anchor_rows": anchor_rows,
             "complete_rows": len(complete),
+            "dropped_inconsistent_atmosphere_rows": inconsistent_rows,
             "total_incomplete_fraction": incomplete_fraction,
             "sources": reports,
             "alignment": alignment,
