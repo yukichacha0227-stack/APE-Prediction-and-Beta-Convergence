@@ -79,7 +79,12 @@ def save_diagnostic_plots(
         axis.plot(history["epoch"], history["train_loss"], label="Train")
         axis.plot(history["epoch"], history["validation_loss"], label="Validation")
         axis.set_xlabel("Epoch")
-        axis.set_ylabel("Standardised Huber loss")
+        loss_name = (
+            str(history["loss_name"].dropna().iloc[0]).upper()
+            if "loss_name" in history and history["loss_name"].notna().any()
+            else "training"
+        )
+        axis.set_ylabel(f"Standardised {loss_name} loss")
         axis.set_yscale("log")
         axis.legend()
         _save(fig, figure_dir / "training_history.png", dpi)

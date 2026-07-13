@@ -131,6 +131,91 @@ def calibrate_correction_gate(
     }
 
 
+def apply_residual_calibration(
+    residual_prediction: np.ndarray,
+    intercept_ev: float,
+    slope: float,
+    correction_clip_abs: float,
+) -> np.ndarray:
+    """Apply a bounded affine residual correction.
+
+    The raw residual forecast remains separate from the correction so recursive
+    residual history is never affected by a calibration intercept or shrinkage.
+    """
+
+    prediction = np.asarray(residual_prediction, dtype=np.float64)
+    if not np.isfinite(prediction).all():
+        raise ValueError("Residual calibration received non-finite predictions.")
+    if not np.isfinite(intercept_ev) or not np.isfinite(slope):
+        raise ValueError("Residual calibration parameters must be finite.")
+    if not np.isfinite(correction_clip_abs) or correction_clip_abs <= 0:
+        raise ValueError("correction_clip_abs must be finite and positive.")
+    return np.clip(
+        float(intercept_ev) + float(slope) * prediction,
+        -float(correction_clip_abs),
+        float(correction_clip_abs),
+    )
+
+
+def calibrate_affine_correction(
+    residual_true: np.ndarray,
+    residual_prediction: np.ndarray,
+    correction_clip_abs: float,
+) -> tuple[float, float, dict[str, Any]]:
+    """Fit a safe intercept + [0, 1] residual shrinkage on calibration data.
+
+    The candidate ``(intercept, slope) = (0, 0)`` is retained as the initial
+    solution, so the fitted correction cannot have greater squared error than
+    the beta-only fallback on the supplied calibration interval.
+    """
+
+    truth = np.asarray(residual_true, dtype=np.float64)
+    predicted = np.asarray(residual_prediction, dtype=np.float64)
+    if truth.shape != predicted.shape or not np.isfinite(truth).all() or not np.isfinite(
+        predicted
+    ).all():
+        raise ValueError("Affine calibration received invalid arrays.")
+    if not np.isfinite(correction_clip_abs) or correction_clip_abs <= 0:
+        raise ValueError("correction_clip_abs must be finite and positive.")
+
+    baseline_mse = float(np.mean(truth**2))
+    best_intercept = 0.0
+    best_slope = 0.0
+    best_mse = baseline_mse
+    for slope in np.linspace(0.0, 1.0, 1001):
+        intercept = float(
+            np.clip(
+                np.mean(truth - slope * predicted),
+                -correction_clip_abs,
+                correction_clip_abs,
+            )
+        )
+        correction = apply_residual_calibration(
+            predicted, intercept, float(slope), correction_clip_abs
+        )
+        mse = float(np.mean((truth - correction) ** 2))
+        if mse < best_mse:
+            best_intercept = intercept
+            best_slope = float(slope)
+            best_mse = mse
+    return best_intercept, best_slope, {
+        "intercept_ev": best_intercept,
+        "slope": best_slope,
+        "calibration_beta_residual_rmse": float(np.sqrt(baseline_mse)),
+        "calibration_corrected_residual_rmse": float(np.sqrt(best_mse)),
+        "calibration_rmse_improvement_fraction": (
+            1.0 - np.sqrt(best_mse) / np.sqrt(baseline_mse)
+            if baseline_mse > 0
+            else 0.0
+        ),
+        "correction_clip_abs_ev": float(correction_clip_abs),
+        "selection": (
+            "1001-point slope grid in [0, 1] with a clipped residual-mean "
+            "intercept; beta-only (intercept=0, slope=0) is retained as a fallback"
+        ),
+    }
+
+
 def build_metrics_table(predictions: pd.DataFrame) -> pd.DataFrame:
     """Compare beta-only and corrected predictions overall, by site, and season."""
 
@@ -174,4 +259,12 @@ def build_metrics_table(predictions: pd.DataFrame) -> pd.DataFrame:
             append_metrics(group, str(split_name), "site", str(site))
         for season, group in split_frame.groupby("season", sort=True):
             append_metrics(group, str(split_name), "season", str(season))
+        if split_name == "calibration" and "calibration_role" in split_frame:
+            for role, group in split_frame.groupby("calibration_role", dropna=True):
+                append_metrics(
+                    group,
+                    str(split_name),
+                    "calibration_role",
+                    str(role),
+                )
     return pd.DataFrame(rows)

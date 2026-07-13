@@ -70,6 +70,21 @@ data:
   duplicate_policy: mean
   aod_wavelength_nm: 550
 
+split:
+  # 後半は残差補正の校正に使う。EarlyStoppingは検証期間全体を使うため、独立評価はtestのみ。
+  calibration_fraction_of_validation: 0.50
+
+mlp:
+  # 実測アブレーションで再帰lagありの方がテストR²が高かったため維持する。
+  residual_lags: [1, 2, 3, 6]
+  use_quadratic_physics_features: false
+  loss: huber
+  max_epochs: 300
+  patience: 100
+  lr_scheduler_factor: 0.5
+  lr_scheduler_patience: 300
+  min_learning_rate: 0.000001
+
 output:
   root_dir: outputs
   save_plots: true

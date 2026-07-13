@@ -74,6 +74,11 @@ class DataConfig:
 class SplitConfig:
     train_fraction: float = 0.70
     validation_fraction: float = 0.15
+    # The later chronological block of validation is reserved for fitting the
+    # residual calibration.  Checkpoint selection still uses the complete
+    # validation interval, so calibration metrics are labelled in-sample rather
+    # than presented as a validation holdout.
+    calibration_fraction_of_validation: float = 0.50
     min_rows_per_split: int = 30
     purge_steps: int = 6
 
@@ -96,13 +101,22 @@ class MLPConfig:
     residual_lags: list[int] = field(default_factory=lambda: [1, 2, 3, 6])
     residual_history_max_gap: str = "30min"
     lag_dropout: float = 0.15
+    lag_dropout_mode: str = "independent"
+    use_quadratic_physics_features: bool = False
     learning_rate: float = 1.0e-3
     weight_decay: float = 1.0e-4
     batch_size: int = 256
     max_epochs: int = 300
-    patience: int = 30
+    patience: int = 100
     min_delta: float = 1.0e-7
+    # Huber is the robust default for the observed APE target.  MSE remains
+    # available for data sets where a rolling-origin comparison confirms that
+    # direct squared-error optimisation generalises better.
+    loss: str = "huber"
     huber_delta: float = 1.0
+    lr_scheduler_factor: float = 0.5
+    lr_scheduler_patience: int = 15
+    min_learning_rate: float = 1.0e-6
     gradient_clip_norm: float = 5.0
     device: str = "auto"
     num_workers: int = 0
@@ -172,6 +186,10 @@ def validate_config(config: RunConfig) -> None:
     if config.split.train_fraction + config.split.validation_fraction >= 1.0:
         raise ConfigurationError(
             "train_fraction + validation_fraction must be less than 1."
+        )
+    if not 0.0 < config.split.calibration_fraction_of_validation < 1.0:
+        raise ConfigurationError(
+            "split.calibration_fraction_of_validation must be between 0 and 1."
         )
     if config.data.merge_direction not in {"backward", "nearest", "forward"}:
         raise ConfigurationError(
@@ -291,15 +309,26 @@ def validate_config(config: RunConfig) -> None:
         raise ConfigurationError("mlp.residual_lags must not contain duplicates.")
     if config.mlp.max_epochs < 1 or config.mlp.patience < 1:
         raise ConfigurationError("MLP epochs and patience must be positive.")
+    if config.mlp.loss not in {"mse", "huber"}:
+        raise ConfigurationError("mlp.loss must be mse or huber.")
     if not 0.0 <= config.mlp.dropout < 1.0:
         raise ConfigurationError("mlp.dropout must be in [0, 1).")
     if not 0.0 <= config.mlp.lag_dropout < 1.0:
         raise ConfigurationError("mlp.lag_dropout must be in [0, 1).")
+    if config.mlp.lag_dropout_mode not in {"independent", "all_lags"}:
+        raise ConfigurationError(
+            "mlp.lag_dropout_mode must be independent or all_lags."
+        )
     if config.mlp.batch_size < 1 or config.mlp.num_workers < 0:
         raise ConfigurationError("MLP batch_size must be positive and num_workers non-negative.")
+    if config.mlp.lr_scheduler_patience < 0:
+        raise ConfigurationError("mlp.lr_scheduler_patience must be non-negative.")
+    if not 0.0 < config.mlp.lr_scheduler_factor < 1.0:
+        raise ConfigurationError("mlp.lr_scheduler_factor must be in (0, 1).")
     for name, value in (
         ("learning_rate", config.mlp.learning_rate),
         ("huber_delta", config.mlp.huber_delta),
+        ("min_learning_rate", config.mlp.min_learning_rate),
         ("gradient_clip_norm", config.mlp.gradient_clip_norm),
         ("correction_clip_sigma", config.mlp.correction_clip_sigma),
     ):
@@ -307,6 +336,10 @@ def validate_config(config: RunConfig) -> None:
             raise ConfigurationError(f"mlp.{name} must be positive.")
     if config.mlp.weight_decay < 0:
         raise ConfigurationError("mlp.weight_decay must be non-negative.")
+    if config.mlp.min_learning_rate > config.mlp.learning_rate:
+        raise ConfigurationError(
+            "mlp.min_learning_rate must not exceed mlp.learning_rate."
+        )
     if config.data.aod_wavelength_nm is not None and not (
         100.0 <= config.data.aod_wavelength_nm <= 5000.0
     ):

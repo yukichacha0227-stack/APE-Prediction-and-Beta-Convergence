@@ -8,13 +8,15 @@ from pathlib import Path
 
 
 # ---------------------------------------------------------------------------
-# 実データを使う場合は、まずこの4行を編集できます。
-# コマンドラインの --ape-file 等を指定した場合は、そちらが優先されます。
+# 実データを使う場合は、この入力4行と設定1行を編集できます。
+# コマンドラインの --ape-file / --config 等を指定した場合は、
+# そちらが優先されます。
 # ---------------------------------------------------------------------------
-ape_file = "xxx.pkl"
-am_file = "xxx.csv"
-aod_file = "xxx.csv"
-w_file = "xxx.csv"
+ape_file = r"C:\Users\yukic\OneDrive - Aoyama Gakuin (1)\河西優希\石河研\気象情報内包パス\入力\target_ape_tsukuba.pkl"
+am_file = r"C:\Users\yukic\OneDrive - Aoyama Gakuin (1)\河西優希\石河研\気象情報内包パス\入力\tsukuba_AM-20260629T044009Z-3-001"
+aod_file = r"C:\Users\yukic\OneDrive - Aoyama Gakuin (1)\河西優希\石河研\気象情報内包パス\入力\tsukuba_only_aod_2011~2015_direct.csv"
+w_file = r"C:\Users\yukic\OneDrive - Aoyama Gakuin (1)\河西優希\石河研\気象情報内包パス\入力\tsukuba_only_tqv_2011~2015_direct.csv"
+config_file = str(Path(__file__).resolve().parent / "config" / "tsukuba_config.yaml")
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -37,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--config",
-        default=str(PROJECT_ROOT / "config" / "default_config.yaml"),
+        default=config_file,
         help="YAML configuration path",
     )
     parser.add_argument("--ape-file", help="APE pickle/CSV path")

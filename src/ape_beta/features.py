@@ -8,6 +8,9 @@ import pandas as pd
 from .physics import BETA_COLUMNS
 
 
+QUADRATIC_PHYSICS_FEATURES = ["am_squared", "omega_squared", "aod_squared"]
+
+
 def season_from_month(month: pd.Series) -> pd.Series:
     values = np.select(
         [
@@ -57,6 +60,14 @@ def build_static_features(
     for name in ["am", "omega", "aod", "ape_beta", *BETA_COLUMNS]:
         features[name] = frame[name].astype(float)
     features["beta_uses_global"] = frame["beta_uses_global"].astype(float)
+
+    # A constrained linear beta branch captures the dominant physical response.
+    # These optional low-order curvature terms are available for controlled
+    # residual-model ablations without relying on target-derived history or an
+    # extrapolation-prone calendar trend.
+    features["am_squared"] = features["am"] ** 2
+    features["omega_squared"] = features["omega"] ** 2
+    features["aod_squared"] = features["aod"] ** 2
 
     # Beer-Lambert-inspired path terms expose useful monotonic structure while
     # retaining the interpretable linear APE_beta branch.

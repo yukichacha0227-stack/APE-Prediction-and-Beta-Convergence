@@ -88,6 +88,7 @@ data:
 split:
   train_fraction: 0.70
   validation_fraction: 0.15
+  calibration_fraction_of_validation: 0.50
   min_rows_per_split: 30
   purge_steps: 6
 
@@ -106,13 +107,19 @@ mlp:
   residual_lags: [1, 2, 3, 6]
   residual_history_max_gap: 30min
   lag_dropout: 0.15
+  lag_dropout_mode: independent
+  use_quadratic_physics_features: false
   learning_rate: 0.001
   weight_decay: 0.0001
   batch_size: 256
   max_epochs: 300
-  patience: 30
+  patience: 100
   min_delta: 0.0000001
+  loss: huber
   huber_delta: 1.0
+  lr_scheduler_factor: 0.5
+  lr_scheduler_patience: 15
+  min_learning_rate: 0.000001
   gradient_clip_norm: 5.0
   device: auto
   num_workers: 0

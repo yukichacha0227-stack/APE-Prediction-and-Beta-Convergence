@@ -62,3 +62,31 @@ def test_atmosphere_inconsistency_policy_is_strict(tmp_path: Path) -> None:
     )
     with pytest.raises(ConfigurationError, match="must be error or drop"):
         load_config(path)
+
+
+def test_mlp_defaults_and_scheduler_settings_are_validated(tmp_path: Path) -> None:
+    path = tmp_path / "config.yaml"
+    path.write_text("", encoding="utf-8")
+    config = load_config(path)
+    assert config.mlp.patience == 100
+    assert config.mlp.loss == "huber"
+    assert config.mlp.min_learning_rate < config.mlp.learning_rate
+    assert config.mlp.use_quadratic_physics_features is False
+
+    path.write_text("mlp:\n  loss: mae\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="loss must be mse or huber"):
+        load_config(path)
+
+    path.write_text(
+        "split:\n  calibration_fraction_of_validation: 1.0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigurationError, match="calibration_fraction"):
+        load_config(path)
+
+    path.write_text(
+        "mlp:\n  lag_dropout_mode: random\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigurationError, match="lag_dropout_mode"):
+        load_config(path)

@@ -115,6 +115,8 @@ class ResidualTrainer:
         train_target: pd.Series,
         validation_features: pd.DataFrame,
         validation_target: pd.Series,
+        max_epochs: int | None = None,
+        early_stopping: bool = True,
     ) -> "ResidualTrainer":
         if not train_features.index.equals(train_target.index):
             raise ValueError("Training feature and target indices are not identical.")
@@ -128,6 +130,11 @@ class ResidualTrainer:
             raise ValueError("Training residual target contains non-finite values.")
         if not np.isfinite(validation_target.to_numpy(dtype=float)).all():
             raise ValueError("Validation residual target contains non-finite values.")
+        training_epochs = (
+            self.config.max_epochs if max_epochs is None else int(max_epochs)
+        )
+        if training_epochs < 1:
+            raise ValueError("max_epochs must be positive when supplied.")
 
         set_reproducible_seed(self.seed)
         self.feature_names_ = train_features.columns.tolist()
@@ -167,7 +174,20 @@ class ResidualTrainer:
             lr=self.config.learning_rate,
             weight_decay=self.config.weight_decay,
         )
-        loss_function = nn.SmoothL1Loss(beta=self.config.huber_delta)
+        loss_function: nn.Module
+        if self.config.loss == "mse":
+            loss_function = nn.MSELoss()
+        else:
+            loss_function = nn.SmoothL1Loss(beta=self.config.huber_delta)
+        scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimiser,
+            mode="min",
+            factor=self.config.lr_scheduler_factor,
+            patience=self.config.lr_scheduler_patience,
+            threshold=self.config.min_delta,
+            threshold_mode="abs",
+            min_lr=self.config.min_learning_rate,
+        )
         validation_x_tensor = torch.from_numpy(validation_x).to(device)
         validation_y_tensor = torch.from_numpy(validation_y).to(device)
 
@@ -190,7 +210,7 @@ class ResidualTrainer:
         best_state: dict[str, torch.Tensor] | None = None
         stale_epochs = 0
         self.history_ = []
-        for epoch in range(1, self.config.max_epochs + 1):
+        for epoch in range(1, training_epochs + 1):
             model.train()
             train_loss_sum = 0.0
             train_count = 0
@@ -199,18 +219,32 @@ class ResidualTrainer:
                 batch_y = batch_y.to(device)
                 if lag_pairs and self.config.lag_dropout > 0:
                     batch_x = batch_x.clone()
-                    for value_index, available_index in lag_pairs:
+                    if self.config.lag_dropout_mode == "all_lags":
                         drop = (
                             torch.rand(len(batch_x), device=device)
                             < self.config.lag_dropout
                         )
                         if drop.any():
-                            batch_x[drop, value_index] = float(
-                                raw_zero_scaled[value_index]
+                            for value_index, available_index in lag_pairs:
+                                batch_x[drop, value_index] = float(
+                                    raw_zero_scaled[value_index]
+                                )
+                                batch_x[drop, available_index] = float(
+                                    raw_zero_scaled[available_index]
+                                )
+                    else:
+                        for value_index, available_index in lag_pairs:
+                            drop = (
+                                torch.rand(len(batch_x), device=device)
+                                < self.config.lag_dropout
                             )
-                            batch_x[drop, available_index] = float(
-                                raw_zero_scaled[available_index]
-                            )
+                            if drop.any():
+                                batch_x[drop, value_index] = float(
+                                    raw_zero_scaled[value_index]
+                                )
+                                batch_x[drop, available_index] = float(
+                                    raw_zero_scaled[available_index]
+                                )
                 optimiser.zero_grad(set_to_none=True)
                 predicted = model(batch_x)
                 loss = loss_function(predicted, batch_y)
@@ -230,23 +264,37 @@ class ResidualTrainer:
                     .cpu()
                 )
             train_loss = train_loss_sum / max(train_count, 1)
-            improved = validation_loss < best_loss - self.config.min_delta
-            if improved:
+            if early_stopping:
+                improved = validation_loss < best_loss - self.config.min_delta
+                if improved:
+                    best_loss = validation_loss
+                    best_state = {
+                        key: value.detach().cpu().clone()
+                        for key, value in model.state_dict().items()
+                    }
+                    self.best_epoch_ = epoch
+                    stale_epochs = 0
+                else:
+                    stale_epochs += 1
+            else:
+                # In a post-selection refit, the caller has already selected
+                # the epoch count. Keep the final epoch rather than selecting
+                # again on the refit's validation targets.
+                improved = True
                 best_loss = validation_loss
                 best_state = {
                     key: value.detach().cpu().clone()
                     for key, value in model.state_dict().items()
                 }
                 self.best_epoch_ = epoch
-                stale_epochs = 0
-            else:
-                stale_epochs += 1
-            progress = 100.0 * epoch / self.config.max_epochs
+            learning_rate = float(optimiser.param_groups[0]["lr"])
+            scheduler.step(validation_loss)
+            progress = 100.0 * epoch / training_epochs
             log_message = (
-                f"Epoch [{epoch:03d}/{self.config.max_epochs:03d}] | "
+                f"Epoch [{epoch:03d}/{training_epochs:03d}] | "
                 f"Progress: {progress:.2f}% | "
                 f"Train Loss: {train_loss:.8f} | "
-                f"Val Loss: {validation_loss:.8f}"
+                f"Val Loss: {validation_loss:.8f} | LR: {learning_rate:.2e}"
             )
             if improved:
                 log_message += " | ★ Best Val Loss Updated!"
@@ -259,9 +307,14 @@ class ResidualTrainer:
                     "validation_loss": validation_loss,
                     "best_validation_loss": best_loss,
                     "best_updated": improved,
+                    "learning_rate": learning_rate,
+                    "loss_name": self.config.loss,
+                    "selection_mode": (
+                        "early_stopping" if early_stopping else "fixed_epochs_refit"
+                    ),
                 }
             )
-            if stale_epochs >= self.config.patience:
+            if early_stopping and stale_epochs >= self.config.patience:
                 print(
                     f"Early stopping at epoch {epoch}; best epoch was {self.best_epoch_}.",
                     flush=True,
@@ -348,6 +401,7 @@ def recursive_residual_prediction(
     correction_gate: float,
     correction_clip_abs: float,
     history_max_gap: str = "30min",
+    correction_intercept_ev: float = 0.0,
 ) -> tuple[pd.Series, pd.Series]:
     """Predict a period without reading APE_true from that period.
 
@@ -361,6 +415,17 @@ def recursive_residual_prediction(
         raise ValueError("Static features and frame indices must match.")
     working = add_empty_residual_lags(static_features, lags)
     working = working[trainer.feature_names_]
+    if not lags:
+        predicted = trainer.predict(working)
+        correction = np.clip(
+            correction_intercept_ev + correction_gate * predicted,
+            -correction_clip_abs,
+            correction_clip_abs,
+        )
+        return (
+            pd.Series(predicted, index=frame.index, dtype=float),
+            pd.Series(correction, index=frame.index, dtype=float),
+        )
     raw_prediction = pd.Series(np.nan, index=frame.index, dtype=float)
     correction = pd.Series(np.nan, index=frame.index, dtype=float)
     histories: dict[str, list[float]] = {}
@@ -383,7 +448,7 @@ def recursive_residual_prediction(
                     batch.at[index, f"residual_lag_{lag}_available"] = 1.0
         predicted = trainer.predict(batch)
         gated = np.clip(
-            correction_gate * predicted,
+            correction_intercept_ev + correction_gate * predicted,
             -correction_clip_abs,
             correction_clip_abs,
         )

@@ -19,11 +19,13 @@ import yaml
 from .config import RunConfig, load_config, validate_config
 from .data import InputPaths, load_and_align, load_predictor_inputs
 from .evaluation import (
+    apply_residual_calibration,
     build_metrics_table,
-    calibrate_correction_gate,
+    calibrate_affine_correction,
     robust_scale,
 )
 from .features import (
+    QUADRATIC_PHYSICS_FEATURES,
     add_empty_residual_lags,
     add_observed_residual_lags,
     build_static_features,
@@ -37,7 +39,7 @@ from .physics import (
     PartialPoolingBetaRegressor,
     expanding_window_oof_predictions,
 )
-from .split import chronological_split
+from .split import chronological_split, split_validation_for_calibration
 
 
 @dataclass
@@ -46,6 +48,7 @@ class TrainingResult:
     metrics: pd.DataFrame
     beta_coefficients: pd.DataFrame
     correction_gate: float
+    correction_intercept_ev: float
     correction_clip_abs: float
 
 
@@ -156,6 +159,50 @@ def _prediction_output(
     return output
 
 
+def _build_residual_static_features(
+    frame: pd.DataFrame, config: RunConfig
+) -> pd.DataFrame:
+    """Build inference-safe features and apply the configured residual schema."""
+
+    features = build_static_features(frame, config.data.local_feature_timezone)
+    if not config.mlp.use_quadratic_physics_features:
+        features = features.drop(columns=QUADRATIC_PHYSICS_FEATURES)
+    return features
+
+
+def _residual_calibration_from_bundle(
+    bundle_metadata: dict[str, Any],
+) -> tuple[float, float]:
+    """Read calibration parameters while preserving v1 inference compatibility."""
+
+    version = bundle_metadata.get("format_version")
+    if version == 1:
+        intercept_ev = 0.0
+        slope = bundle_metadata.get("correction_gate")
+    elif version == 2:
+        calibration = bundle_metadata.get("residual_calibration")
+        if not isinstance(calibration, dict) or calibration.get("kind") != (
+            "affine_shrinkage_v1"
+        ):
+            raise RuntimeError("Unsupported v2 residual calibration metadata.")
+        intercept_ev = calibration.get("intercept_ev")
+        slope = calibration.get("slope")
+    else:
+        raise RuntimeError(
+            f"Unsupported model bundle format_version={version!r}; expected 1 or 2."
+        )
+    try:
+        intercept = float(intercept_ev)
+        shrinkage = float(slope)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError("Model bundle has invalid residual calibration values.") from exc
+    if not np.isfinite(intercept) or not np.isfinite(shrinkage) or not (
+        0.0 <= shrinkage <= 1.0
+    ):
+        raise RuntimeError("Model bundle has invalid residual calibration values.")
+    return intercept, shrinkage
+
+
 def train_pipeline(
     paths: InputPaths,
     config: RunConfig,
@@ -183,13 +230,22 @@ def train_pipeline(
 
     print("[2/7] Creating purged chronological train/validation/test splits...", flush=True)
     splits = chronological_split(frame, config.split)
+    validation_roles = split_validation_for_calibration(
+        splits.validation, config.split
+    )
 
     print("[3/7] Fitting sign-constrained, partially pooled beta coefficients...", flush=True)
     beta_model = PartialPoolingBetaRegressor(config.beta).fit(splits.train)
     beta_coefficients = beta_model.coefficients_frame()
-    validation = _attach_components(
+    validation_all = _attach_components(
         splits.validation, beta_model.predict_components(splits.validation)
     )
+    # The checkpoint is selected from the full validation interval, matching
+    # the rollout model-selection signal available in the original workflow.
+    # The later chronological block is additionally used to fit and report the
+    # affine correction; it is labelled ``calibration`` rather than a holdout.
+    model_selection_validation = validation_all
+    validation = validation_all.loc[validation_roles.calibration.index].copy()
     test = _attach_components(splits.test, beta_model.predict_components(splits.test))
 
     print("[4/7] Generating expanding-window OOF beta predictions for MLP training...", flush=True)
@@ -202,13 +258,15 @@ def train_pipeline(
         )
 
     train_residual = train_oof["ape"] - train_oof["ape_beta"]
+    model_selection_residual = (
+        model_selection_validation["ape"] - model_selection_validation["ape_beta"]
+    )
     validation_residual = validation["ape"] - validation["ape_beta"]
-    train_static = build_static_features(
-        train_oof, config.data.local_feature_timezone
+    train_static = _build_residual_static_features(train_oof, config)
+    model_selection_static = _build_residual_static_features(
+        model_selection_validation, config
     )
-    validation_static = build_static_features(
-        validation, config.data.local_feature_timezone
-    )
+    validation_static = _build_residual_static_features(validation, config)
     train_features = add_observed_residual_lags(
         train_static,
         train_oof,
@@ -216,17 +274,21 @@ def train_pipeline(
         config.mlp.residual_lags,
         config.mlp.residual_history_max_gap,
     )
-    validation_no_truth_features = add_empty_residual_lags(
-        validation_static, config.mlp.residual_lags
+    model_selection_no_truth_features = add_empty_residual_lags(
+        model_selection_static, config.mlp.residual_lags
     )
 
-    print("[5/7] Training residual MLP with early stopping...", flush=True)
-    residual_trainer = ResidualTrainer(config.mlp, config.seed).fit(
+    print("[5/7] Selecting residual MLP epoch with early stopping...", flush=True)
+    selection_trainer = ResidualTrainer(config.mlp, config.seed).fit(
         train_features,
         train_residual,
-        validation_no_truth_features,
-        validation_residual,
+        model_selection_no_truth_features,
+        model_selection_residual,
     )
+    selected_epoch = selection_trainer.best_epoch_
+    if selected_epoch is None:
+        raise RuntimeError("Residual MLP epoch selection produced no checkpoint.")
+    residual_trainer = selection_trainer
     train_residual_hat = residual_trainer.predict(train_features)
     correction_clip_abs = (
         config.mlp.correction_clip_sigma
@@ -241,35 +303,38 @@ def train_pipeline(
         correction_clip_abs,
         config.mlp.residual_history_max_gap,
     )
-    correction_gate, gate_report = calibrate_correction_gate(
+    correction_intercept_ev, correction_gate, gate_report = calibrate_affine_correction(
         validation_residual.to_numpy(dtype=float),
         validation_raw_recursive.to_numpy(dtype=float),
         correction_clip_abs,
     )
-    gate_report["selection"] = (
-        "1001-point gate grid on recursive validation residual predictions without "
-        "APE-derived lag inputs; raw residual state is gate-independent"
+    gate_report["calibration_role"] = "validation_later_chronological_block"
+    gate_report["raw_residual_history"] = (
+        "recursive predicted residuals only; affine calibration is not fed back"
     )
     validation_correction_recursive = pd.Series(
-        np.clip(
-            correction_gate * validation_raw_recursive.to_numpy(dtype=float),
-            -correction_clip_abs,
+        apply_residual_calibration(
+            validation_raw_recursive.to_numpy(dtype=float),
+            correction_intercept_ev,
+            correction_gate,
             correction_clip_abs,
         ),
         index=validation.index,
     )
     print(
-        f"      Validation safeguard selected correction gate={correction_gate:.3f}, "
+        f"      Calibration safeguard selected intercept={correction_intercept_ev:+.6f} eV, "
+        f"slope={correction_gate:.3f}, "
         f"clip=±{correction_clip_abs:.6f} eV.",
         flush=True,
     )
 
-    train_correction = np.clip(
-        correction_gate * train_residual_hat,
-        -correction_clip_abs,
+    train_correction = apply_residual_calibration(
+        train_residual_hat,
+        correction_intercept_ev,
+        correction_gate,
         correction_clip_abs,
     )
-    test_static = build_static_features(test, config.data.local_feature_timezone)
+    test_static = _build_residual_static_features(test, config)
     test_raw_recursive, test_correction_recursive = recursive_residual_prediction(
         residual_trainer,
         test_static,
@@ -278,35 +343,38 @@ def train_pipeline(
         correction_gate,
         correction_clip_abs,
         config.mlp.residual_history_max_gap,
+        correction_intercept_ev=correction_intercept_ev,
     )
 
+    train_predictions = _prediction_output(
+        train_oof,
+        "train_oof",
+        train_residual_hat,
+        train_correction,
+        "observed_past_residual_teacher_forcing",
+        config.data.local_feature_timezone,
+    )
+    train_predictions["calibration_role"] = pd.NA
+    calibration_predictions = _prediction_output(
+        validation,
+        "calibration",
+        validation_raw_recursive,
+        validation_correction_recursive,
+        "recursive_predicted_residual_only",
+        config.data.local_feature_timezone,
+    )
+    calibration_predictions["calibration_role"] = "affine_fit"
+    test_predictions = _prediction_output(
+        test,
+        "test",
+        test_raw_recursive,
+        test_correction_recursive,
+        "recursive_predicted_residual_only",
+        config.data.local_feature_timezone,
+    )
+    test_predictions["calibration_role"] = pd.NA
     predictions = pd.concat(
-        [
-            _prediction_output(
-                train_oof,
-                "train_oof",
-                train_residual_hat,
-                train_correction,
-                "observed_past_residual_teacher_forcing",
-                config.data.local_feature_timezone,
-            ),
-            _prediction_output(
-                validation,
-                "validation",
-                validation_raw_recursive,
-                validation_correction_recursive,
-                "recursive_predicted_residual_only",
-                config.data.local_feature_timezone,
-            ),
-            _prediction_output(
-                test,
-                "test",
-                test_raw_recursive,
-                test_correction_recursive,
-                "recursive_predicted_residual_only",
-                config.data.local_feature_timezone,
-            ),
-        ],
+        [train_predictions, calibration_predictions, test_predictions],
         ignore_index=True,
     )
     metrics = build_metrics_table(predictions)
@@ -320,10 +388,17 @@ def train_pipeline(
         encoding="utf-8",
     )
     _write_json(run_directory / "data_manifest.json", data_bundle.report)
-    _write_json(run_directory / "split_manifest.json", splits.report)
+    split_report = dict(splits.report)
+    split_report["validation_roles"] = validation_roles.report
+    split_report["reported_prediction_split"] = "calibration"
+    split_report["model_selection_validation_interval"] = "entire_validation"
+    _write_json(run_directory / "split_manifest.json", split_report)
     _write_json(run_directory / "beta_model.json", beta_model.state_dict())
     _write_json(run_directory / "correction_safeguard.json", gate_report)
     residual_trainer.save(run_directory / "residual_mlp.pt")
+    pd.DataFrame(selection_trainer.history_).to_csv(
+        run_directory / "model_selection_history.csv", index=False, encoding="utf-8-sig"
+    )
     pd.DataFrame(residual_trainer.history_).to_csv(
         run_directory / "training_history.csv", index=False, encoding="utf-8-sig"
     )
@@ -366,9 +441,14 @@ def train_pipeline(
         run_directory / "predictions.csv", index=False, encoding="utf-8-sig"
     )
     bundle_metadata = {
-        "format_version": 1,
+        "format_version": 2,
         "feature_names": residual_trainer.feature_names_,
-        "correction_gate": correction_gate,
+        "residual_calibration": {
+            "kind": "affine_shrinkage_v1",
+            "intercept_ev": correction_intercept_ev,
+            "slope": correction_gate,
+            "fit_role": "validation_later_chronological_block",
+        },
         "correction_clip_abs_ev": correction_clip_abs,
         "beta_model_file": "beta_model.json",
         "residual_model_file": "residual_mlp.pt",
@@ -376,6 +456,11 @@ def train_pipeline(
         "residual_lags": config.mlp.residual_lags,
         "residual_history_max_gap": config.mlp.residual_history_max_gap,
         "residual_history_state": "raw_predicted_residual_clipped_to_training_residual_scale",
+        "residual_training_protocol": {
+            "epoch_selection": "entire_validation_interval_early_stopping",
+            "selected_epoch": selected_epoch,
+            "final_refit": "not_applied",
+        },
         "test_inference_mode": "recursive_predicted_residual_only",
     }
     _write_json(run_directory / "model_bundle.json", bundle_metadata)
@@ -407,13 +492,14 @@ def train_pipeline(
         "package_versions": _package_versions(),
         "torch_device": residual_trainer.device_,
         "best_epoch": residual_trainer.best_epoch_,
+        "model_selection_best_epoch": selected_epoch,
         "test_target_used_as_feature": False,
         "validation_target_used_for": [
-            "early stopping",
-            "correction gate calibration",
+            "early stopping on the entire validation interval",
+            "affine residual calibration on the later validation block",
         ],
         "limitations": [
-            "Early stopping uses zero residual-history inputs; the correction gate and reported validation/test predictions use recursive rollout.",
+            "Early stopping uses zero residual-history inputs; it and the affine calibration both use the validation interval, while only the later calibration block is reported. Test predictions use recursive rollout.",
             "A site absent from beta training uses the global beta fallback.",
             "Site generalisation cannot be claimed from a single-site dataset.",
         ],
@@ -432,6 +518,7 @@ def train_pipeline(
         metrics=metrics,
         beta_coefficients=beta_coefficients,
         correction_gate=correction_gate,
+        correction_intercept_ev=correction_intercept_ev,
         correction_clip_abs=correction_clip_abs,
     )
 
@@ -462,6 +549,9 @@ def predict_pipeline(
     bundle_metadata = json.loads(
         (model_dir / "model_bundle.json").read_text(encoding="utf-8")
     )
+    correction_intercept_ev, correction_slope = _residual_calibration_from_bundle(
+        bundle_metadata
+    )
     beta_state = json.loads((model_dir / "beta_model.json").read_text(encoding="utf-8"))
     beta_model = PartialPoolingBetaRegressor.from_state_dict(beta_state, config.beta)
     residual_trainer = ResidualTrainer.load(
@@ -482,9 +572,10 @@ def predict_pipeline(
         static_features,
         frame,
         list(bundle_metadata["residual_lags"]),
-        float(bundle_metadata["correction_gate"]),
+        correction_slope,
         float(bundle_metadata["correction_clip_abs_ev"]),
         config.mlp.residual_history_max_gap,
+        correction_intercept_ev=correction_intercept_ev,
     )
     output = frame[
         [
@@ -527,7 +618,10 @@ def predict_pipeline(
             "sites": sorted(output["site"].astype(str).unique().tolist()),
             "ape_true_used": False,
             "residual_history_mode": "recursive_predicted_residual_only",
-            "correction_gate": float(bundle_metadata["correction_gate"]),
+            "residual_calibration": {
+                "intercept_ev": correction_intercept_ev,
+                "slope": correction_slope,
+            },
             "correction_clip_abs_ev": float(
                 bundle_metadata["correction_clip_abs_ev"]
             ),
