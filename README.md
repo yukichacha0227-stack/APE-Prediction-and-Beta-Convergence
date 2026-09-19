@@ -2,6 +2,14 @@
 
 AM（Air Mass）、可降水量 ω、AODから地点別の物理係数 β を推定し、線形物理モデルで説明できないAPE残差をMLPで補正する研究用パイプラインです。元の実データは含めず、合成データで全処理を確認できます。実データの結合・学習スモーク結果は `artifacts/tsukuba_real_smoke/` に、行レベル値を除いた派生成果物として保存しています。
 
+独立Testにおける研究結果と解釈上の注意は [`reports/research_results.md`](reports/research_results.md) にまとめています。
+
+関連リポジトリ：
+
+- [HSR/TSR multi-surface analysis](https://github.com/yukichacha0227-stack/ape-hsr-tsr-multisurface-analysis)
+- [Tabular model benchmark](https://github.com/yukichacha0227-stack/ape-tabular-model-benchmark)
+- [Transformer baseline](https://github.com/yukichacha0227-stack/ape-transformer-baseline)
+
 ## モデル構成
 
 ```text
